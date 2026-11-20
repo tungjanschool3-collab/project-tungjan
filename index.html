@@ -2,148 +2,87 @@
 <html lang="th">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>โปรแกรมคุมเงินนอกงบประมาณ</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="ห้องทดลองคณิตศาสตร์ 3 มิติ เรียนรู้การคลี่รูปทรง พื้นที่ ปริมาตร และหน้าตัด">
+  <title>Solid Lab — ห้องทดลองรูปทรง 3 มิติ</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=2.0.3">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💰</text></svg>">
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="animation.css">
 </head>
 <body>
+  <header class="topbar">
+    <a class="brand" href="#top"><span class="brand-mark">◈</span><span>SOLID LAB <small>ห้องทดลองเรขาคณิต</small></span></a>
+    <nav aria-label="เมนูหลัก"><a href="#explore">สำรวจรูปทรง</a><a href="#calculator">คำนวณ</a><a href="#challenge">ท้าทาย</a></nav>
+  </header>
 
-  <!-- ============ หน้าล็อกอิน ============ -->
-  <div id="loginScreen">
-    <div class="login-card">
-      <div class="logo"><img src="assets/logo.png" alt="ตราโรงเรียนวัดทุ่งจาน"></div>
-      <h2>คุมเงินนอกงบประมาณ</h2>
-      <p>เข้าสู่ระบบของโรงเรียนหรือผู้ดูแลระบบ</p>
-      <select id="loginMode" aria-label="ประเภทผู้ใช้งาน"><option value="school">โรงเรียน</option><option value="admin">Admin หลัก</option></select>
-      <input id="schoolCodeInput" type="text" placeholder="รหัสโรงเรียน" autocomplete="username">
-      <input id="codeInput" type="password" inputmode="numeric" placeholder="••••••" autocomplete="off">
-      <div class="login-err" id="loginErr"></div>
-      <button class="btn primary" id="loginBtn" style="width:100%;justify-content:center">เข้าสู่ระบบ</button>
-      <button class="login-link" id="forgotBtn" type="button">ลืมรหัสผ่าน?</button>
-    </div>
-  </div>
-
-  <div id="forgotScreen" class="account-screen" aria-hidden="true">
-    <div class="login-card">
-      <h2>ขอตั้งรหัสผ่านใหม่</h2>
-      <p>ระบบจะส่งลิงก์ไปยังอีเมลประจำบัญชี</p>
-      <select id="forgotMode" aria-label="ประเภทบัญชี"><option value="school">โรงเรียน</option><option value="admin">Admin หลัก</option></select>
-      <input id="forgotSchoolCode" type="text" placeholder="รหัสโรงเรียน" autocomplete="username">
-      <input id="forgotEmail" type="email" placeholder="อีเมลประจำบัญชี" autocomplete="email">
-      <div class="login-err" id="forgotErr"></div>
-      <button class="btn primary" id="sendResetBtn" style="width:100%;justify-content:center">ส่งลิงก์ตั้งรหัสผ่าน</button>
-      <button class="login-link" id="forgotCancelBtn" type="button">กลับไปหน้าเข้าสู่ระบบ</button>
-    </div>
-  </div>
-
-  <div id="resetScreen" class="account-screen" aria-hidden="true">
-    <div class="login-card">
-      <h2>ตั้งรหัสผ่านใหม่</h2>
-      <p>รหัสผ่านใหม่ต้องมีอย่างน้อย 6 ตัวอักษร</p>
-      <input id="newPassword" type="password" maxlength="128" placeholder="รหัสผ่านใหม่" autocomplete="new-password">
-      <input id="confirmPassword" type="password" maxlength="128" placeholder="ยืนยันรหัสผ่านใหม่" autocomplete="new-password">
-      <div class="login-err" id="resetErr"></div>
-      <button class="btn primary" id="confirmResetBtn" style="width:100%;justify-content:center">บันทึกรหัสผ่านใหม่</button>
-    </div>
-  </div>
-
-  <!-- ============ เลือกปีงบประมาณก่อนเข้าแอป ============ -->
-  <div id="fyScreen" aria-hidden="true">
-    <div class="login-card fiscal-year-card">
-      <div class="fy-icon" aria-hidden="true">📅</div>
-      <h2>เลือกปีงบประมาณ</h2>
-      <p>ข้อมูลและรายงานจะแสดงตามปีงบประมาณที่เลือก</p>
-      <label for="entryFY">ปีงบประมาณ (พ.ศ.)</label>
-      <select id="entryFY" aria-label="เลือกปีงบประมาณ"></select>
-      <button class="btn primary" id="enterFYBtn" style="width:100%;justify-content:center">เข้าสู่หน้าหลัก</button>
-      <button class="fy-logout" id="fyLogoutBtn" type="button">ออกจากระบบ</button>
-    </div>
-  </div>
-
-  <!-- ============ แอปหลัก ============ -->
-  <div id="app">
-    <div class="layout">
-      <!-- Sidebar -->
-      <aside class="sidebar">
-        <div class="brand">
-          <div class="mark"><img src="assets/logo.png" alt="ตราโรงเรียน"></div>
-          <div><b>คุมเงินนอกงบ</b><br><span>ระบบทะเบียนการเงิน</span></div>
-        </div>
-        <div id="nav"></div>
-        <div class="foot">
-          <div>เวอร์ชัน 2.0.0</div>
-          <div class="developer-credit">
-            <span>ผู้พัฒนาระบบ</span>
-            <b>ครูโสภิตรา จิตชู</b>
-            <span>โรงเรียนวัดทุ่งจาน</span>
-          </div>
-          <button id="reloadBtn">🔄 โหลดข้อมูลใหม่</button>
-          <button id="logoutBtn">🔒 ออกจากระบบ</button>
-        </div>
-      </aside>
-
-      <!-- Main -->
-      <main class="main">
-        <div class="topbar no-print">
-          <div class="title">
-            <h1 id="pageTitle">—</h1>
-            <p id="pageSub"></p>
-          </div>
-          <div class="badge-year" id="yearBadge">ปีงบประมาณ —</div>
-        </div>
-
-        <div class="warn-banner" id="configBanner" style="display:none">
-          ⚠️ <b>ยังไม่ได้เชื่อมต่อฐานข้อมูล</b> — เปิดไฟล์ <code>config.js</code> แล้วใส่ค่า
-          <code>SUPABASE_URL</code> และ <code>SUPABASE_ANON_KEY</code>
-          (ดูวิธีในไฟล์ <b>README-setup-TH.md</b>) จากนั้นรีเฟรชหน้านี้
-        </div>
-
-        <div id="view"></div>
-      </main>
-    </div>
-  </div>
-
-  <!-- ============ โมดัล ============ -->
-  <div class="modal-back" id="modalBack">
-    <div class="modal" id="modalBox">
-      <div class="mhead">
-        <h3 id="modalTitle">—</h3>
-        <button class="close-x" id="modalClose">✕</button>
+  <main id="top">
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow">มอง • คลี่ • คิด • เข้าใจ</p>
+        <h1>รูปทรง 3 มิติ<br><em>ไม่ได้ยากอย่างที่คิด</em></h1>
+        <p class="lead">หมุนดูรูปทรง คลี่ออกเป็นแผ่นราบ ทดลองเปลี่ยนขนาด แล้วเห็นคำตอบเกิดขึ้นตรงหน้า</p>
+        <a class="primary" href="#explore">เริ่มสำรวจ</a>
       </div>
-      <div class="mbody" id="modalBody"></div>
-      <div class="mfoot" id="modalFoot"></div>
-    </div>
-  </div>
+      <div class="hero-stage" aria-label="ภาพประกอบลูกบาศก์สามมิติ">
+        <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
+        <div class="cube" aria-hidden="true"><span class="front"></span><span class="back"></span><span class="right"></span><span class="left"></span><span class="top"></span><span class="bottom"></span></div>
+        <span class="float-label label-v">V = s³</span><span class="float-label label-a">A = 6s²</span>
+      </div>
+    </section>
 
-  <!-- ============ Toast ============ -->
-  <div id="toast"></div>
+    <section class="explore" id="explore">
+      <div class="section-heading"><div><p class="eyebrow">เลือกวัตถุทดลอง</p><h2>สำรวจรูปทรง</h2></div><p>กดเลือกรูปทรง แล้วใช้ปุ่ม “คลี่รูป” เพื่อเปลี่ยนจากวัตถุสามมิติเป็นรูปสองมิติ</p></div>
+      <div class="shape-tabs" role="tablist" aria-label="เลือกรูปทรง">
+        <button class="shape-tab active" data-shape="cube" role="tab">ลูกบาศก์</button>
+        <button class="shape-tab" data-shape="cuboid" role="tab">ทรงสี่เหลี่ยมมุมฉาก</button>
+        <button class="shape-tab" data-shape="prism" role="tab">ปริซึมสามเหลี่ยม</button>
+        <button class="shape-tab" data-shape="cylinder" role="tab">ทรงกระบอก</button>
+        <button class="shape-tab" data-shape="cone" role="tab">ทรงกรวย</button>
+        <button class="shape-tab" data-shape="pyramid" role="tab">พีระมิดฐานสี่เหลี่ยม</button>
+      </div>
 
-  <!-- ============ ไลบรารีภายนอก (CDN) ============ -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+      <div class="lab-card">
+        <div class="visual-panel">
+          <div id="shapeVisual" class="shape-visual" aria-live="polite"></div>
+          <div class="motion-status" id="motionStatus" aria-live="polite"><i></i><i></i><i></i><b>รูปทรงสามมิติ</b></div>
+          <button id="unfoldBtn" class="unfold-btn" type="button"><span>✣</span> คลี่รูป</button>
+          <p class="visual-hint" id="visualHint">ลากแถบด้านล่างเพื่อเปลี่ยนขนาด</p>
+        </div>
+        <div class="info-panel">
+          <p class="shape-no" id="shapeNo">01 / 06</p><h3 id="shapeName">ลูกบาศก์</h3><p id="shapeDesc">ทรงที่มีหน้าเป็นรูปสี่เหลี่ยมจัตุรัสเท่ากันทุกหน้า</p>
+          <div class="facts"><div><span>หน้า</span><strong id="faceCount">6</strong></div><div><span>สัน</span><strong id="edgeCount">12</strong></div><div><span>จุดยอด</span><strong id="vertexCount">8</strong></div></div>
+          <div class="formula-list"><div><span>ปริมาตร</span><strong id="volumeFormula">V = s³</strong></div><div><span>พื้นที่ผิว</span><strong id="areaFormula">A = 6s²</strong></div></div>
+          <label class="size-control"><span id="sizeLabel">ความยาวด้าน s</span><output id="sizeOutput">4 ซม.</output><input id="sizeRange" type="range" min="1" max="10" value="4"></label>
+          <div class="live-result"><span>เมื่อใช้ขนาดนี้</span><strong id="liveResult">V = 64 ซม.³</strong></div>
+        </div>
+      </div>
+    </section>
 
-  <!-- ============ โค้ดของแอป ============ -->
-  <script src="config.js?v=2.0.0"></script>
-  <script src="js/util.js?v=1.0.15"></script>
-  <script src="js/store.js?v=2.0.4"></script>
-  <script src="js/export.js?v=1.0.2"></script>
-  <script src="js/app.js?v=2.0.2"></script>
-  <script src="js/pages/settings.js?v=1.0.6"></script>
-  <script src="js/pages/admin-schools.js?v=2.0.1"></script>
-  <script src="js/pages/dashboard.js?v=1.0.2"></script>
-  <script src="js/pages/daily.js?v=1.0.15"></script>
-  <script src="js/pages/reg-subsidy.js?v=1.0.2"></script>
-  <script src="js/pages/reg-receipts.js?v=1.0.23"></script>
-  <script src="js/pages/reg-vouchers.js?v=1.0.21"></script>
-  <script src="js/pages/reg-orders.js?v=1.0.20"></script>
-  <script src="js/pages/reg-offbudget.js?v=1.0.14"></script>
-  <script src="js/pages/reg-utility.js?v=1.0.3"></script>
-  <script src="js/pages/report-daily-balance.js?v=1.0.12"></script>
-  <script src="js/pages/report-projects.js?v=1.0.2"></script>
+    <section class="calculator" id="calculator">
+      <div class="section-heading light"><div><p class="eyebrow">ใส่ค่า แล้วดูวิธีคิด</p><h2>เครื่องคำนวณ 3 มิติ</h2></div><p>เลือกสิ่งที่ต้องการหา โปรแกรมจะแสดงสูตร การแทนค่า และคำตอบพร้อมหน่วย</p></div>
+      <div class="calc-shell">
+        <div class="calc-inputs">
+          <label>รูปทรง<select id="calcShape"></select></label>
+          <label>คำนวณ<select id="calcMode"><option value="volume">ปริมาตร</option><option value="area">พื้นที่ผิวทั้งหมด</option><option value="cross">พื้นที่หน้าตัดฐาน</option></select></label>
+          <div id="dimensionInputs"></div>
+          <button id="calculateBtn" class="calc-button" type="button">คำนวณคำตอบ</button>
+        </div>
+        <div class="calc-answer" aria-live="polite"><p>ผลลัพธ์</p><div class="answer-value" id="answerValue">64 <small>ซม.³</small></div><div class="solution" id="solutionText">V = s³<br>V = 4 × 4 × 4<br>V = 64 ซม.³</div><p class="tip" id="learningTip">จำไว้: ปริมาตรบอกพื้นที่ว่างภายในวัตถุ จึงใช้หน่วยลูกบาศก์</p></div>
+      </div>
+    </section>
+
+    <section class="challenge" id="challenge">
+      <div class="quiz-card">
+        <p class="eyebrow">ภารกิจท้ายบท</p><h2>ลองคิดดู!</h2><p id="quizQuestion">ลูกบาศก์ยาวด้านละ 5 ซม. จะมีปริมาตรเท่าไร?</p>
+        <div class="quiz-options"><button data-answer="100">100 ซม.³</button><button data-answer="125">125 ซม.³</button><button data-answer="150">150 ซม.³</button></div>
+        <p id="quizFeedback" class="quiz-feedback" aria-live="polite"></p>
+      </div>
+    </section>
+  </main>
+  <footer><span>SOLID LAB</span><p>สื่อการเรียนรู้คณิตศาสตร์ • เรียนรู้ผ่านการลงมือทดลอง</p></footer>
+  <script src="app.js"></script>
 </body>
 </html>
+
