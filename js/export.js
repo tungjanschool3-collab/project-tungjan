@@ -53,7 +53,7 @@ window.Exporter = (function () {
     downloadSheetsA4(filename, [{ name: sheetName, ws }], { landscape, repeatRows, fitHeight: landscape ? 0 : 1 });
   }
 
-  function downloadSheetsA4(filename, sheets, { landscape = false, repeatRows = 0, fitHeight = 0 } = {}) {
+  function sheetsA4Bytes(sheets, { landscape = false, repeatRows = 0, fitHeight = 0 } = {}) {
     const wb = XLSX.utils.book_new();
     const names = [];
     sheets.forEach(({name,ws}, i) => {
@@ -75,7 +75,11 @@ window.Exporter = (function () {
       sheet.size = sheet.content.length;
     });
     const bytes = XLSX.CFB.write(zip, { type: 'array', fileType: 'zip', compression: true });
-    const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], {
+    return new Uint8Array(bytes);
+  }
+
+  function downloadSheetsA4(filename, sheets, options) {
+    const url = URL.createObjectURL(new Blob([sheetsA4Bytes(sheets, options)], {
       type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
     }));
     const link = document.createElement('a');
@@ -85,5 +89,5 @@ window.Exporter = (function () {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  return { download, downloadMulti, downloadA4, downloadSheetsA4, sheetFromAOA };
+  return { download, downloadMulti, downloadA4, downloadSheetsA4, sheetsA4Bytes, sheetFromAOA };
 })();

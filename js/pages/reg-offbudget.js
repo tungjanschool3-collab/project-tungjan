@@ -78,6 +78,7 @@
       <button class="btn print" id="printBtn">PDF / พิมพ์ A4</button>
       <button class="btn excel" id="xlsBtn">⬇️ Excel เดือนนี้</button>
       <button class="btn excel" id="xlsAllBtn">Excel ทั้งเล่ม</button>
+      <button type="button" class="btn primary" id="booksZip" aria-live="polite">ดาวน์โหลด ZIP ทั้ง ${accounts.length} เล่ม (PDF + Excel)</button>
     </div>`);
     const mSel = tools.querySelector('#mSel');
     months.forEach(m => mSel.appendChild(U.el(`<option value="${m}" ${m === filterMonth ? 'selected' : ''}>${U.thaiMonthYear(m)}</option>`)));
@@ -88,6 +89,7 @@
     tools.querySelector('#xlsBtn').hidden = all;
     tools.querySelector('#xlsBtn').onclick = () => exportBook(acc, selected, s);
     tools.querySelector('#xlsAllBtn').onclick = () => exportBook(acc, months, s);
+    tools.querySelector('#booksZip').onclick = e => downloadBooks(e.currentTarget,accounts,months,s);
     c.appendChild(tools);
     const book = U.el('<div class="account-book"></div>');
     book.appendChild(U.el(`<style>@media print {
@@ -279,9 +281,8 @@
     merges: ['A1:K1', 'A2:K2', 'A4:A5', 'B4:C4', 'D4:D5', 'E4:E5', 'F4:G4', 'H4:J4', 'K4:K5']
   }; }
 
-  function exportBook(acc, months, school) {
-    if (!window.XLSX) return U.toast('ยังโหลดไลบรารี Excel ไม่สำเร็จ','err');
-    const sheets = months.map(m => {
+  function bookSheets(acc, months, school) {
+    return months.map(m => {
       const data = aoaOf(acc,m,school);
       const ws = Exporter.sheetFromAOA(data,{...opts(),wrapCols:[0,1,2,3,4,5,6,7,8,9,10],
         font:{name:'TH Sarabun New',sz:14}});
@@ -289,8 +290,150 @@
         Math.max(34,20*Math.ceil((r[3]||'').length/33),22*Math.ceil((r[10]||'').length/8))}));
       return {name:U.thaiMonthYear(m),ws};
     });
+  }
+
+  function exportBook(acc, months, school) {
+    if (!window.XLSX) return U.toast('ยังโหลดไลบรารี Excel ไม่สำเร็จ','err');
     Exporter.downloadSheetsA4(`เงินนอกงบ_${acc.name}_${Store.getFY()}_${months.length===1?months[0]:'ทั้งเล่ม'}.xlsx`,
-      sheets,{landscape:true,repeatRows:5});
+      bookSheets(acc,months,school),{landscape:true,repeatRows:5});
+  }
+
+  // Preserve the browser's Thai line breaks when html2canvas draws a cell.
+  function freezeLines(sheet) {
+    const range = document.createRange();
+    const changes = [];
+    for (const cell of sheet.querySelectorAll('th,td')) {
+      const text = cell.firstChild;
+      if (cell.childNodes.length!==1 || text.nodeType!==Node.TEXT_NODE || text.length<5) continue;
+      range.selectNodeContents(cell);
+      if (range.getClientRects().length<2) continue;
+      const lines = [];
+      let top = -Infinity;
+      for (let i=0; i<text.length; i++) {
+        range.setStart(text,i);
+        range.setEnd(text,i+1);
+        const y = range.getBoundingClientRect().top;
+        if (y>top+6) { lines.push(''); top=y; }
+        lines[lines.length-1] += text.data[i];
+      }
+      if (lines.length>1) changes.push([cell,lines]);
+    }
+    for (const [cell,lines] of changes) {
+      cell.replaceChildren(...lines.map(line=>{
+        const div=document.createElement('div');
+        div.style.whiteSpace='nowrap';
+        div.textContent=line;
+        return div;
+      }));
+    }
+  }
+
+  // Paginate the original form at row boundaries. Keep both totals with the signatures.
+  async function bookPdf(forms, host, check) {
+    const options = {margin:8,jsPDF:{unit:'mm',format:'a4',orientation:'landscape'},
+      html2canvas:{scale:2,logging:false,backgroundColor:'#fff'},pagebreak:{mode:[]},
+      image:{type:'jpeg',quality:0.96}};
+    let pdf;
+    for (const form of forms) {
+      const sheet = form.querySelector('.sheet');
+      host.replaceChildren(sheet);
+      const table = sheet.querySelector('table');
+      const columns = document.createElement('colgroup');
+      // Resolve the original two-tier heading before splitting the body across pages.
+      for (const width of [7,6,4,30,8,7,7,7,8,8,8]) {
+        const col = document.createElement('col');
+        col.style.width = width+'%';
+        columns.appendChild(col);
+      }
+      table.prepend(columns);
+      table.style.tableLayout='fixed';
+      for (const cell of sheet.querySelectorAll('th,td')) cell.style.overflowWrap='anywhere';
+      await Promise.all([...sheet.querySelectorAll('img')].map(img=>img.decode()));
+      await document.fonts.ready;
+      freezeLines(sheet);
+      const body = sheet.querySelector('tbody');
+      const signatures = sheet.querySelector('.sign-row');
+      const rows = Array.from(body.rows);
+      const totals = rows.splice(-2);
+      body.replaceChildren();
+      signatures.remove();
+      const maxHeight = sheet.offsetWidth * 190 / 281;
+      const draw = async () => {
+        check();
+        const canvas = await html2pdf().set(options).from(sheet).toCanvas().get('canvas');
+        const width = Math.min(281,193*canvas.width/canvas.height);
+        if (!pdf) {
+          pdf = await html2pdf().set(options).from(canvas).toPdf().get('pdf');
+        } else {
+          pdf.addPage();
+          pdf.addImage(canvas.toDataURL('image/jpeg',0.96),'JPEG',8,8,width,width*canvas.height/canvas.width);
+        }
+        canvas.width = canvas.height = 0;
+      };
+      for (const row of rows) {
+        body.appendChild(row);
+        if (sheet.offsetHeight>maxHeight && body.rows.length>1) {
+          row.remove();
+          await draw();
+          body.replaceChildren(row);
+        }
+      }
+      body.append(...totals);
+      sheet.appendChild(signatures);
+      if (sheet.offsetHeight>maxHeight && body.rows.length>3) {
+        const last = body.rows[body.rows.length-3];
+        last.remove();
+        totals.forEach(t=>t.remove());
+        signatures.remove();
+        await draw();
+        body.replaceChildren(last,...totals);
+        sheet.appendChild(signatures);
+      }
+      await draw();
+    }
+    return new Uint8Array(pdf.output('arraybuffer'));
+  }
+
+  async function downloadBooks(button, accounts, months, school) {
+    if (button.disabled) return;
+    if (!window.XLSX || !window.html2pdf || !window.fflate)
+      return U.toast('โหลดเครื่องมือส่งออกไม่ครบ กรุณาโหลดหน้าเว็บใหม่','err');
+    const fy = Store.getFY(), label = button.textContent;
+    const check = () => {
+      if (!button.isConnected || Store.getFY()!==fy) throw new Error('ทะเบียนที่เลือกเปลี่ยนไป');
+    };
+    const host = U.el('<div aria-hidden="true" style="position:fixed;left:-5000px;top:0;width:281mm;pointer-events:none"></div>');
+    button.disabled = true;
+    document.body.appendChild(host);
+    try {
+      const files = {};
+      // Snapshot both formats before rendering so a reload cannot mix balances.
+      const books = accounts.map((acc,i)=>({
+        name:String(i+1).padStart(2,'0')+' '+acc.name.replace(/[\\/:*?"<>|]/g,'_'),
+        sheets:bookSheets(acc,months,school),
+        forms:months.map(m=>buildSheet(acc,m,school))
+      }));
+      for (const [i,book] of books.entries()) {
+        check();
+        button.textContent = 'กำลังจัดเล่ม '+(i+1)+' / '+books.length;
+        files['Excel/'+book.name+'.xlsx'] = Exporter.sheetsA4Bytes(book.sheets,{landscape:true,repeatRows:5});
+        files['PDF/'+book.name+'.pdf'] = await bookPdf(book.forms,host,check);
+      }
+      check();
+      const blob = new Blob([fflate.zipSync(files,{level:0})],{type:'application/zip'});
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = 'ทะเบียนเงินนอกงบประมาณ_'+fy+'_'+books.length+'เล่ม.zip';
+      link.click();
+      setTimeout(()=>URL.revokeObjectURL(link.href),60000);
+    } catch (err) {
+      console.error(err);
+      U.toast('สร้าง ZIP ไม่สำเร็จ กรุณาเปิดทะเบียนเดิมค้างไว้แล้วลองอีกครั้ง','err');
+    } finally {
+      host.remove();
+      button.disabled = false;
+      button.textContent = label;
+    }
   }
 
   window.RegOffbudget = { select: id => { accId = id; } };
