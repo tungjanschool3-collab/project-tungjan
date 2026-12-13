@@ -8,7 +8,10 @@
     ['reg-vouchers','02 บค บร บจ บย'],
     ['reg-orders','03 ใบสั่งซื้อ ใบสั่งจ้าง ไปราชการ'],
     ['report-daily-balance','04 รายงาน'],
-    ['report-projects','04 รายงาน']
+    ['report-projects','04 รายงาน'],
+    ['reg-subsidy','05 ทะเบียนเพิ่มเติม'],
+    ['reg-receipts','05 ทะเบียนเพิ่มเติม'],
+    ['reg-utility','05 ทะเบียนเพิ่มเติม']
   ];
 
   function allBooks() {

@@ -102,6 +102,8 @@
     return wrap;
   }
 
+  function receiptOptions() { return { cols: [16, 22, 58, 16, 20], numCols: [3], merges: ['A1:E1'] }; }
+
   function aoaOf(rows, s) {
     const aoa = [
       [`ทะเบียนคุมใบเสร็จรับเงิน  ${s.name || ''}  ปีงบประมาณ ${Store.getFY()}`],
@@ -122,10 +124,18 @@
     const rows = rowsOf();
     if (!rows.length) { U.toast('ยังไม่มีข้อมูลรายรับที่ไม่ใช่ดอกเบี้ย', 'err'); return; }
     Exporter.download(`ทะเบียนคุมใบเสร็จรับเงิน_ปีงบประมาณ_${Store.getFY()}.xlsx`, 'ทะเบียนใบเสร็จ', aoaOf(rows, s),
-      { cols: [16, 22, 58, 16, 20], numCols: [3], merges: ['A1:E1'] });
+      receiptOptions());
+  }
+
+  function zipBooks() {
+    const s = Store.data().school || {};
+    const data = rowsOf();
+    const form = buildSheet(data, s).querySelector('.sheet');
+    return RegisterZip.formBook('02 ทะเบียนใบเสร็จรับเงิน', 'ใบเสร็จรับเงิน', form, { aoa: aoaOf(data, s), opts: receiptOptions() }, false);
   }
 
   App.register('reg-receipts', {
+    zipBooks, bookCount: () => 1,
     title: 'ทะเบียนคุมใบเสร็จรับเงิน',
     subtitle: 'แสดงรายรับทั้งปีงบประมาณเรียงต่อเนื่อง ยกเว้นดอกเบี้ย และกรอกเลขใบเสร็จได้เอง',
     render,

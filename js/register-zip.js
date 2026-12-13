@@ -165,5 +165,23 @@
       };
     });
   }
-  window.RegisterZip = {download,byType};
+  function formBook(name, sheetName, form, {aoa, opts}, landscape) {
+    const wrap = document.createElement('div');
+    form.classList.remove('print-only');
+    form.querySelectorAll('.receipt-no-input').forEach(el=>el.remove());
+    form.querySelectorAll('.receipt-print-value').forEach(el=>el.style.display='block');
+    // Keep footer totals on the final page only.
+    const footer = form.querySelector('tfoot');
+    if (footer) {
+      form.querySelector('tbody').append(...Array.from(footer.rows));
+      footer.remove();
+    }
+    wrap.appendChild(form);
+    const ws = Exporter.sheetFromAOA(aoa, {...opts, font:{name:'TH Sarabun New',sz:14},
+      wrapCols:opts.cols.map((_,i)=>i)});
+    ws['!rows'] = aoa.map((row,i)=>({hpt:i===2 ? 46 : i===1 ? 8 : 30}));
+    return [{name, layout:{landscape,repeatRows:3}, forms:[wrap], sheets:[{name:sheetName,ws}]}];
+  }
+
+  window.RegisterZip = {download,byType,formBook};
 })();

@@ -145,7 +145,7 @@
   }
 
   // ----- ส่งออก Excel -----
-  function exportExcel(bills, s) {
+  function excelData(bills, s) {
     const months = fyMonths(Store.getFY());
     const h1 = ['เดือน']; TYPES.forEach(t => { h1.push(t.l + ' (หน่วย)'); h1.push(t.l + ' (บาท)'); }); h1.push('รวม (บาท)');
     const aoa = [[`ทะเบียนคุมค่าสาธารณูปโภค  ${s.name || ''}  ปีงบประมาณ ${Store.getFY()}`], [], h1];
@@ -161,10 +161,23 @@
     const numCols = []; for (let i = 1; i < nCols; i++) numCols.push(i);
     const cols = [16].concat(TYPES.flatMap(() => [10, 12])).concat([13]);
     const lastCol = XLSX.utils.encode_col(nCols - 1);
-    Exporter.download('ทะเบียนค่าสาธารณูปโภค.xlsx', 'ค่าสาธารณูปโภค', aoa, { cols, numCols, merges: ['A1:' + lastCol + '1'] });
+    return { aoa, opts: { cols, numCols, merges: ['A1:' + lastCol + '1'] } };
+  }
+
+  function exportExcel(bills, s) {
+    const { aoa, opts } = excelData(bills, s);
+    Exporter.download('ทะเบียนค่าสาธารณูปโภค.xlsx', 'ค่าสาธารณูปโภค', aoa, opts);
+  }
+
+  function zipBooks() {
+    const s = Store.data().school || {};
+    const data = Store.utilitiesFY();
+    const form = buildRegister(data, true);
+    return RegisterZip.formBook('03 ทะเบียนค่าสาธารณูปโภค', 'ค่าสาธารณูปโภค', form, excelData(data, s), true);
   }
 
   App.register('reg-utility', {
+    zipBooks, bookCount: () => 1,
     title: 'ทะเบียนค่าสาธารณูปโภค',
     subtitle: 'ค่าน้ำ / ค่าไฟฟ้า / ค่าโทรศัพท์ รายเดือน (หน่วยที่ใช้ + จำนวนเงิน)',
     render,

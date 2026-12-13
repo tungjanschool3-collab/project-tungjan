@@ -104,7 +104,7 @@
   }
 
   // ----- ส่งออก Excel -----
-  function exportExcel(d, s) {
+  function excelData(d, s) {
     const header = ['ที่', 'ประเภท (บัญชี)'].concat(d.cols.map(c => c.label + (c.key !== '_none' && d.roundDate[c.key] ? ' (' + U.thaiDate(d.roundDate[c.key]) + ')' : ''))).concat(['รวม']);
     const aoa = [[`ทะเบียนคุมการรับเงินอุดหนุน  ${s.name || ''}  ปีงบประมาณ ${Store.getFY()}`], [], header];
     const colTotals = {}; d.cols.forEach(col => colTotals[col.key] = 0);
@@ -119,11 +119,23 @@
     const numCols = []; for (let i = 2; i < nCols; i++) numCols.push(i);
     const cols = [5, 28].concat(d.cols.map(() => 14)).concat([14]);
     const lastCol = XLSX.utils.encode_col(nCols - 1);
-    Exporter.download('ทะเบียนรับเงินอุดหนุน.xlsx', 'รับเงินอุดหนุน', aoa,
-      { cols, numCols, merges: ['A1:' + lastCol + '1'] });
+    return { aoa, opts: { cols, numCols, merges: ['A1:' + lastCol + '1'] } };
+  }
+
+  function exportExcel(d, s) {
+    const { aoa, opts } = excelData(d, s);
+    Exporter.download('ทะเบียนรับเงินอุดหนุน.xlsx', 'รับเงินอุดหนุน', aoa, opts);
+  }
+
+  function zipBooks() {
+    const s = Store.data().school || {};
+    const data = build();
+    const form = buildPrintSheet(data, s);
+    return RegisterZip.formBook('01 ทะเบียนรับเงินอุดหนุน', 'รับเงินอุดหนุน', form, excelData(data, s), true);
   }
 
   App.register('reg-subsidy', {
+    zipBooks, bookCount: () => 1,
     title: 'ทะเบียนรับเงินอุดหนุน (รายงวด)',
     subtitle: 'สรุปเงินรับเข้าแยกตามประเภทบัญชี และงวดที่รับ',
     render,
