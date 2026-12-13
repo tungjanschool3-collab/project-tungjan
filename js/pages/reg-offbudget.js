@@ -3,7 +3,7 @@
 // ============================================================
 (function () {
   let accId = '';
-  let filterMonth = '';
+  let filterMonth = 'all';
 
   function paySplit(t) {
     const debtor = Number(t.pay_debtor || 0);
@@ -13,14 +13,17 @@
 
   // รายการของบัญชี เรียงตามวันที่/เลขที่
   function accTxns(id) {
+    const openingDate = Store.accountById(id)?.opening_date;
     return Store.txnsFY()
-      .filter(t => t.account_id === id)
+      .filter(t => t.account_id === id && (!openingDate || t.txn_date >= openingDate))
       .sort((a, b) => (a.txn_date < b.txn_date ? -1 : a.txn_date > b.txn_date ? 1 : (a.doc_no || 0) - (b.doc_no || 0)));
   }
 
   // คำนวณคงเหลือ (cash/bank/gov) สะสมถึงก่อนวันที่ boundary (ไม่รวม)
   function balanceBefore(acc, txns, boundaryYm) {
-    const b = { cash: Number(acc.opening_cash || 0), bank: Number(acc.opening_bank || 0), gov: Number(acc.opening_govdeposit || 0) };
+    const openingFY = acc.opening_date ? Store.fyOfDate(acc.opening_date) : Store.START_FY;
+    const useOpening = openingFY === Store.getFY() && (!acc.opening_date || U.ymOf(acc.opening_date) < boundaryYm);
+    const b = !useOpening ? {cash:0,bank:0,gov:0} : { cash: Number(acc.opening_cash || 0), bank: Number(acc.opening_bank || 0), gov: Number(acc.opening_govdeposit || 0) };
     let rin = 0, rout = 0;
     txns.forEach(t => {
       if (boundaryYm && U.ymOf(t.txn_date) >= boundaryYm) return;
@@ -31,206 +34,84 @@
     return { b, rin, rout };
   }
 
-  const groups = [/อนุบาล.*อุดหนุน|อุดหนุน.*อนุบาล/, /ประถม.*อุดหนุน|อุดหนุน.*ประถม/, /^กองทุน/, /^รายได้/, /^อาหารกลางวัน/, /^ปัจจัยพื้นฐาน/, /^หนังสือเรียน/, /^อุปกรณ์การเรียน/];
+  const groups = [/อนุบาล.*อุดหนุน|อุดหนุน.*อนุบาล/, /ประถม.*อุดหนุน|อุดหนุน.*ประถม/, /^กองทุน/, /^รายได้/, /^อาหารกลางวัน/, /^ปัจจัยพื้นฐาน/, /^หนังสือเรียน/, /^อุปกรณ์การเรียน/, /^เครื่องแบบนักเรียน/, /^พัฒนาผู้เรียน/, /^ภาษีหัก/, /^ดอกเบี้ยเงินอุดหนุน/, /^ดอกเบี้ยเงินอาหารกลางวัน/, /^เงินประกันสัญญา/];
   function rank(name) {
     const i = groups.findIndex(re => re.test(name));
     return i < 0 ? groups.length : i;
   }
 
-  function annualRows(accounts, txns, school, fy) {
-    const rows = [];
-    for (const acc of accounts) {
-      const nursery = rank(acc.name) === 0 && school === 'โรงเรียนวัดทุ่งจาน' && Number(fy) === 2570;
-      const early = 'ยกระดับคุณภาพการศึกษาปฐมวัย';
-      const byProject = new Map();
-      function get(project, activity) {
-        const key = JSON.stringify([project, activity]);
-        if (!byProject.has(key)) byProject.set(key, {acc, project, activity, plan:null, carry:0, income:0, paid:0});
-        return byProject.get(key);
-      }
-      // แผนปี 2570 ชีต รายละเอียด แถว 5–8 ไม่ใช่รายการรับเงิน
-      const plan = nursery ? [
-        ['หนูน้อยสุขภาพดี',8000], ['พัฒนาการด้านภาษาและการสื่อสาร',3000],
-        ['สุขภาพจิตดี',3000], ['ส่งเสริมพัฒนาการทางสังคมและคุณธรรม',2000]
-      ] : [];
-      for (const [name, budget] of plan) get(early, 'กิจกรรม'+name).plan = budget;
-      for (const t of txns) {
-        if (t.account_id !== acc.id) continue;
-        const opening = /^ยอดยกมาต้นปีงบประมาณ/.test(t.description || '');
-        let project = String(t.project || '').trim() || (opening ? 'ยอดยกมา' : acc.name);
-        let activity = U.activityOf(t);
-        if (nursery && (project.replace(/^โครงการ/, '') === early ||
-            (opening && !t.project && Number(t.amount_in) === 2483))) {
-          project = early;
-          const match = plan.find(([name]) => activity ? activity.replace(/^กิจกรรม/, '') === name :
-            (t.description || '').includes(name));
-          if (match) activity = 'กิจกรรม'+match[0];
-          else if (opening && !activity && Number(t.amount_in) === 2483) activity = 'กิจกรรมสุขภาพจิตดี';
-        }
-        const row = get(project, activity);
-        row[opening ? 'carry' : 'income'] += Number(t.amount_in || 0);
-        row.paid += Number(t.amount_out || 0);
-      }
-      if (!byProject.size) get(acc.name, '');
-      rows.push(...Array.from(byProject.values()).sort((a,b) =>
-        a.project.localeCompare(b.project,'th') || (nursery ? 0 : a.activity.localeCompare(b.activity,'th'))));
-    }
-    return rows;
-  }
-
-  // Only detail lines enter the annual totals. Account headers in the UI are subtotals.
-  function annualReport(rows, school) {
-    const fy = Store.getFY();
-    const title = 'ทะเบียนเงินนอกงบประมาณแยกตามบัญชีและโครงการ ปีงบประมาณ ' + fy;
-    const headers = ['บัญชี','โครงการ','กิจกรรม','ยกมา','งบใหม่ตามแผน','รวมตามแผน','รับจริง','จ่ายจริง'];
-    const lines = rows.map(r => [r.acc.name, r.project, r.activity,
-      r.carry, r.plan, r.plan == null ? null : r.plan+r.carry, r.income, r.paid]);
-    const sum = i => lines.reduce((s,r) => s + Math.round((r[i] || 0)*100),0)/100;
-    const total = ['รวมทุกบัญชี','','',sum(3),null,null,sum(6),sum(7)];
-    return {fy,title,school:school.name || '',headers,lines,total};
-  }
-
-  function annualExcel(report) {
-    if (!window.XLSX) return U.toast('ยังโหลดไลบรารี Excel ไม่สำเร็จ','err');
-    const {fy,title,school,headers,lines,total} = report;
-    const data = [[title],[school],headers,...lines,total];
-    const ws = Exporter.sheetFromAOA(data.map(row=>row.map(v=>v == null ? '—' : v)), {
-      cols:[26,44,36,16,17,17,16,16], merges:['A1:H1','A2:H2'],
-      font:{name:'TH Sarabun New',sz:14},numCols:[3,4,5,6,7]
-    });
-    const edge = {style:'thin',color:{rgb:'89969F'}};
-    ws['!rows'] = data.map((row,i) => {
-      const strong = i < 3 || i === data.length-1;
-      row.forEach((v,j) => {
-        const cell = ws[XLSX.utils.encode_cell({r:i,c:j})];
-        cell.s.font.bold = strong;
-        cell.s.alignment = {horizontal:i<3?'center':j<3?'left':'right',vertical:'center',wrapText:j<3 || i===2};
-        if (i>=2) cell.s.border = {top:edge,bottom:edge,left:edge,right:edge};
-        if (strong && i>=2) cell.s.fill = {patternType:'solid',fgColor:{rgb:'E0EBF1'}};
-      });
-      return {hpt:i<3 ? 30 : 23*Math.max(1,...[21,36,29].map((n,j)=>Math.ceil(String(row[j]).length/n)))};
-    });
-    Exporter.downloadA4('เงินนอกงบ_แยกบัญชีและโครงการ_'+fy+'.xlsx','รายปี '+fy,ws,{landscape:true,repeatRows:3});
-  }
-
-  async function annualPrint(report) {
-    if (document.getElementById('annualPrint')) return;
-    const {title,school,headers,lines,total} = report;
-    const row = values => '<tr>'+values.map((v,i)=>'<td>'+ (i<3 ? U.esc(v) : v==null?'—':U.money(v))+'</td>').join('')+'</tr>';
-    const paper = U.el(`<section id="annualPrint">
-      <style>
-        @media screen {#annualPrint{display:none}}
-        @media print {
-          @page annualFunds{size:A4 landscape;margin:10mm}
-          body > :not(#annualPrint){display:none!important}
-          #annualPrint{display:block!important;page:annualFunds;width:100%;color:black}
-          #annualPrint table{width:100%;table-layout:fixed;border-collapse:collapse;font:13pt/1.1 'TH Sarabun New',sans-serif}
-          #annualPrint thead{display:table-header-group}
-          #annualPrint tr{break-inside:avoid}
-          #annualPrint th,#annualPrint td{border:1px solid #444;padding:1mm;overflow-wrap:anywhere;text-align:left}
-          #annualPrint th{text-align:center}
-          #annualPrint .heading{border:0;font-size:16pt}
-          #annualPrint td:nth-child(n+4){text-align:right}
-          #annualPrint tbody tr:last-child{font-weight:bold}
-          #annualPrint tbody tr:nth-last-child(2){break-after:avoid}
-        }
-      </style>
-      <table><colgroup>${[15,24,18,8.5,9,8.5,8.5,8.5].map(w=>'<col style="width:'+w+'%">').join('')}</colgroup>
-      <thead><tr><th colspan="8" class="heading">${U.esc(title)}<br>${U.esc(school)}</th></tr>
-      <tr>${headers.map(h=>'<th>'+h+'</th>').join('')}</tr></thead>
-      <tbody>${lines.map(row).join('')}${row(total)}</tbody></table></section>`);
-    document.body.appendChild(paper);
-    const clear = () => paper.remove();
-    try {
-      await Promise.all([document.fonts.load('13pt "TH Sarabun New"'),document.fonts.load('bold 13pt "TH Sarabun New"')]);
-      window.addEventListener('afterprint',clear,{once:true});
-      window.print();
-    } catch (error) { clear(); U.toast('ไม่สามารถเปิดหน้าพิมพ์ได้','err'); }
-  }
-
-  function annualCard(accounts, school) {
-    const rows = annualRows(accounts, Store.txnsFY(), school.name, Store.getFY());
-    const card = U.el(`<details class="card no-print" open><summary style="cursor:pointer"><b>เงินนอกงบประมาณตามบัญชีและโครงการ · ปี ${Store.getFY()}</b></summary>
-      <div class="sub">ทุกบัญชีตลอดปี · เลือกชื่อบัญชีเพื่อดูทะเบียนรายเดือนด้านล่าง · งบตามแผนแยกจากยอดรับจริง</div>
-      <div class="table-wrap"><table class="data"><thead><tr><th>บัญชี</th><th>โครงการ</th><th>กิจกรรม</th>
-      <th>ยกมา</th><th>งบใหม่ตามแผน</th><th>รวมตามแผน</th><th>รับจริง</th><th>จ่ายจริง</th></tr></thead><tbody></tbody></table></div></details>`);
-    const report = annualReport(rows,school);
-    const actions = U.el(`<div class="toolbar"><button class="btn print" id="annualPdf">PDF / พิมพ์ A4 ทุกบัญชี</button>
-      <button class="btn excel" id="annualExcel">Excel ทุกบัญชีทั้งปี</button>
-      <strong>จ่ายรวมทั้งปี ${U.money(report.total[7])} บาท</strong></div>`);
-    actions.querySelector('#annualPdf').onclick = () => annualPrint(report);
-    actions.querySelector('#annualExcel').onclick = () => annualExcel(report);
-    card.querySelector('summary').after(actions);
-    const body = card.querySelector('tbody');
-    const cell = v => `<td class="num">${v == null ? '—' : U.money(v)}</td>`;
-    for (const acc of accounts) {
-      const list = rows.filter(r => r.acc === acc);
-      const total = key => list.reduce((s,r) => s + r[key],0);
-      const budget = list.some(r => r.plan != null) ? total('plan') : null;
-      const head = U.el(`<tr class="sum"><td colspan="3"><button type="button" class="chip">${U.esc(acc.name)}</button></td>
-        ${cell(total('carry'))}${cell(budget)}${cell(budget == null ? null : budget+total('carry'))}${cell(total('income'))}${cell(total('paid'))}</tr>`);
-      head.querySelector('button').onclick = () => {
-        accId = acc.id;
-        const latest = accTxns(acc.id).at(-1);
-        if (latest) filterMonth = U.ymOf(latest.txn_date);
-        App.go('reg-offbudget');
-        requestAnimationFrame(() => document.querySelector('.offbudget-sheet')?.scrollIntoView());
-      };
-      body.appendChild(head);
-      for (const r of list) {
-        if (r.project === acc.name && !r.activity && list.length === 1) continue;
-        body.appendChild(U.el(`<tr><td></td><td>${U.esc(r.project)}</td><td>${U.esc(r.activity)}</td>
-          ${cell(r.carry)}${cell(r.plan)}${cell(r.plan == null ? null : r.plan+r.carry)}${cell(r.income)}${cell(r.paid)}</tr>`));
-      }
-    }
-    return card;
+  // Keep a continuous sequence, including months without movements.
+  function bookMonths() {
+    const start = (Store.getFY()-544)+'-10';
+    const last = App.monthOptions()[0] || start;
+    const months = [];
+    for (let m=start; m<=last && months.length<12; m=nextYm(m)) months.push(m);
+    return months.length ? months : [start];
   }
 
   function render(c) {
     const D = Store.data();
-    if (!D.accounts.length) { c.appendChild(U.el('<div class="card"><div class="empty">ยังไม่มีบัญชี — เพิ่มได้ที่ “ข้อมูลหลัก → บัญชี”</div></div>')); return; }
-    const accounts = [...D.accounts].sort((a,b) => rank(a.name)-rank(b.name) || a.name.localeCompare(b.name,'th'));
-    if (!accId || !Store.accountById(accId)) accId = accounts[0].id;
-    const months = App.monthOptions();
-    if (!months.includes(filterMonth)) filterMonth = months[0] || U.ymOf(U.todayISO());
+    const active = D.accounts.filter(a=>a.active!==false);
+    if (!active.length) { c.appendChild(U.el('<div class="card"><div class="empty">ยังไม่มีบัญชี — เพิ่มได้ที่ “ข้อมูลหลัก → บัญชี”</div></div>')); return; }
+    const accounts = active.sort((a,b) => rank(a.name)-rank(b.name) || a.name.localeCompare(b.name,'th'));
+    if (!accId || !accounts.some(a=>a.id===accId)) accId = accounts[0].id;
+    const months = bookMonths();
+    if (!months.includes(filterMonth)) filterMonth = 'all';
     const acc = Store.accountById(accId);
     const s = D.school || {};
 
     // ----- เลือกบัญชี -----
-    const chips = U.el('<div class="card no-print"><div class="sub">เลือกบัญชี</div><div class="chips" id="accChips"></div></div>');
+    const chips = U.el('<div class="card no-print"><div class="sub">เลือกเล่มทะเบียนตามบัญชี</div><div class="chips" id="accChips"></div></div>');
     const box = chips.querySelector('#accChips');
-    accounts.forEach(a => {
-      const chip = U.el(`<div class="chip ${a.id === accId ? 'active' : ''}">${U.esc(a.name)}</div>`);
+    accounts.forEach((a,i) => {
+      const chip = U.el(`<button type="button" class="chip ${a.id === accId ? 'active' : ''}">เล่ม ${i+1} · ${U.esc(a.name)}</button>`);
       chip.onclick = () => { accId = a.id; App.go('reg-offbudget'); };
       box.appendChild(chip);
     });
-    c.appendChild(annualCard(accounts,s));
+
     c.appendChild(chips);
 
     // ----- toolbar -----
     const tools = U.el(`<div class="toolbar no-print">
-      <div class="field"><label>เดือน</label><select id="mSel"></select></div>
+      <div class="field"><label>เดือน</label><select id="mSel"><option value="all">ทั้งเล่ม</option></select></div>
       <div class="spacer"></div>
-      <button class="btn print" id="printBtn">🖨️ พิมพ์ A4</button>
+      <button class="btn print" id="printBtn">PDF / พิมพ์ A4</button>
       <button class="btn excel" id="xlsBtn">⬇️ Excel เดือนนี้</button>
-      <button class="btn excel" id="xlsAllBtn">⬇️ Excel ทั้งปี</button>
+      <button class="btn excel" id="xlsAllBtn">Excel ทั้งเล่ม</button>
     </div>`);
     const mSel = tools.querySelector('#mSel');
     months.forEach(m => mSel.appendChild(U.el(`<option value="${m}" ${m === filterMonth ? 'selected' : ''}>${U.thaiMonthYear(m)}</option>`)));
     mSel.onchange = () => { filterMonth = mSel.value; App.go('reg-offbudget'); };
     tools.querySelector('#printBtn').onclick = () => window.print();
-    tools.querySelector('#xlsBtn').onclick = () => exportMonth(acc, filterMonth);
-    tools.querySelector('#xlsAllBtn').onclick = () => exportAll(acc);
+    const all = filterMonth === 'all';
+    const selected = all ? months : [filterMonth];
+    tools.querySelector('#xlsBtn').hidden = all;
+    tools.querySelector('#xlsBtn').onclick = () => exportBook(acc, selected, s);
+    tools.querySelector('#xlsAllBtn').onclick = () => exportBook(acc, months, s);
     c.appendChild(tools);
-
-    c.appendChild(buildSheet(acc, filterMonth, s));
-    c.appendChild(buildActivitySummary(acc, filterMonth));
+    const book = U.el('<div class="account-book"></div>');
+    book.appendChild(U.el(`<style>@media print {
+      .account-book > .card + .card {break-before:page}
+      .account-book tr,.account-book .sign-row {break-inside:avoid}
+      .account-book .sign-row {break-before:avoid}
+      .account-book table.reg,.account-book tbody,.account-book tbody tr:nth-last-child(-n+3){break-after:avoid}
+    }</style>`));
+    selected.forEach(m => book.appendChild(buildSheet(acc,m,s)));
+    c.appendChild(book);
+    if (!all) {
+      const summary = buildActivitySummary(acc,filterMonth);
+      summary.classList.add('no-print');
+      c.appendChild(summary);
+    }
   }
 
   // สร้างข้อมูลแถวของเดือน (ใช้ทั้งแสดงและ export)
   function computeMonth(acc, m) {
     const txns = accTxns(acc.id);
     const start = balanceBefore(acc, txns, m);      // คงเหลือต้นเดือน
+    if (acc.opening_date && U.ymOf(acc.opening_date) === m) {
+      start.b = {cash:Number(acc.opening_cash||0),bank:Number(acc.opening_bank||0),gov:Number(acc.opening_govdeposit||0)};
+    }
     const bal = Object.assign({}, start.b);
     const rows = [];
     let mIn = 0, mDebt = 0, mVou = 0;
@@ -398,15 +279,18 @@
     merges: ['A1:K1', 'A2:K2', 'A4:A5', 'B4:C4', 'D4:D5', 'E4:E5', 'F4:G4', 'H4:J4', 'K4:K5']
   }; }
 
-  function exportMonth(acc, m) {
-    Exporter.download(`เงินนอกงบ_${acc.name}_${m}.xlsx`, U.thaiMonthYear(m), aoaOf(acc, m, Store.data().school || {}), opts());
-  }
-  function exportAll(acc) {
-    const s = Store.data().school || {};
-    const months = Array.from(new Set(accTxns(acc.id).map(t => U.ymOf(t.txn_date)))).sort();
-    if (!months.length) { U.toast('บัญชีนี้ยังไม่มีรายการ', 'err'); return; }
-    Exporter.downloadMulti(`เงินนอกงบ_${acc.name}_ทั้งปี.xlsx`,
-      months.map(m => ({ name: U.thaiMonthYear(m).slice(0, 20), aoa: aoaOf(acc, m, s), opts: opts() })));
+  function exportBook(acc, months, school) {
+    if (!window.XLSX) return U.toast('ยังโหลดไลบรารี Excel ไม่สำเร็จ','err');
+    const sheets = months.map(m => {
+      const data = aoaOf(acc,m,school);
+      const ws = Exporter.sheetFromAOA(data,{...opts(),wrapCols:[0,1,2,3,4,5,6,7,8,9,10],
+        font:{name:'TH Sarabun New',sz:14}});
+      ws['!rows'] = data.map((r,i)=>({hpt:i===4 ? 45 : i===5 ? 52 :
+        Math.max(34,20*Math.ceil((r[3]||'').length/33),22*Math.ceil((r[10]||'').length/8))}));
+      return {name:U.thaiMonthYear(m),ws};
+    });
+    Exporter.downloadSheetsA4(`เงินนอกงบ_${acc.name}_${Store.getFY()}_${months.length===1?months[0]:'ทั้งเล่ม'}.xlsx`,
+      sheets,{landscape:true,repeatRows:5});
   }
 
   window.RegOffbudget = { select: id => { accId = id; } };
