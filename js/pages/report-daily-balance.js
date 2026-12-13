@@ -362,9 +362,108 @@
       <button class="btn ghost" id="refreshBalance">🔄 คำนวณใหม่</button><div class="spacer"></div>
       <button class="btn print" id="printBalance">🖨️ พิมพ์ A4</button><button class="btn primary" id="pdfBalance">⬇️ ดาวน์โหลด PDF</button></div>`);
     const card = U.el('<div class="card daily-balance-card"></div>');
+    const editor = U.el(`<details class="card no-print" style="margin-bottom:12px">
+      <summary style="cursor:pointer;font-weight:bold">เพิ่มข้อความหรือรูปภาพในช่องหมายเหตุ</summary>
+      <div class="toolbar" style="margin-top:10px">
+        <label class="field">เลือกแถว<select id="noteRow"></select></label>
+        <label class="field">ข้อความเพิ่มเติม<textarea id="rowText" rows="2" maxlength="100"></textarea></label>
+        <label class="field">รูปภาพ PNG, JPG หรือ WebP (ไม่เกิน 5 MB)<input type="file" accept="image/png,image/jpeg,image/webp" id="rowImage"></label>
+        <button type="button" class="btn ghost" id="clearImage">ลบรูป</button>
+        <button type="button" class="btn ghost" id="clearRow">ล้างส่วนที่เพิ่มในแถวนี้</button>
+      </div>
+      <small>คลิกช่องหมายเหตุในตารางเพื่อเลือกแถว ใช้กับพิมพ์ A4 และ PDF หน้านี้เท่านั้น ข้อมูลที่เพิ่มจะหายเมื่อเปลี่ยนวันหรือออกจากหน้า</small>
+    </details>`);
+    const select = editor.querySelector('#noteRow'), text = editor.querySelector('#rowText');
+    const file = editor.querySelector('#rowImage'), extras = new Map();
+    let cells = new Map();
+    function syncEditor() {
+      const item = extras.get(select.value);
+      text.value = item?.text || '';
+      file.value = '';
+      editor.querySelector('#clearImage').disabled = !item?.src;
+    }
+    function paint(name) {
+      const cell = cells.get(name);
+      if (!cell) return;
+      const item = extras.get(name);
+      cell.textContent = [cell.dataset.original, item?.text].filter(Boolean).join('\n');
+      if (item?.src) {
+        const img = new Image();
+        img.alt = 'ภาพประกอบ ' + name;
+        img.style.cssText = 'display:block;max-width:100%;max-height:16mm;margin:auto';
+        img.src = item.src;
+        cell.appendChild(img);
+      }
+    }
+    function bindNotes() {
+      const prev = select.value;
+      select.replaceChildren();
+      cells.clear();
+      card.querySelectorAll('.daily-report-note').forEach(cell => {
+        const name = cell.parentElement.cells[0].textContent.trim();
+        cells.set(name, cell);
+        select.add(new Option(name, name));
+        cell.dataset.original = cell.textContent;
+        cell.style.cursor = 'pointer';
+        cell.title = 'เพิ่มข้อความหรือรูปภาพ';
+        cell.onclick = () => {
+          editor.open = true;
+          select.value = name;
+          syncEditor();
+          text.focus();
+        };
+        paint(name);
+      });
+      if (cells.has(prev)) select.value = prev;
+      syncEditor();
+    }
+    select.onchange = syncEditor;
+    text.oninput = () => {
+      const name = select.value;
+      extras.set(name, {...extras.get(name), text:text.value});
+      paint(name);
+    };
+    file.onchange = async () => {
+      const f = file.files[0], name = select.value;
+      if (!f) return;
+      try {
+        if (f.size > 5*1024*1024 || !['image/png','image/jpeg','image/webp'].includes(f.type)) throw Error();
+        const bitmap = await createImageBitmap(f);
+        if (file.files[0] !== f) { bitmap.close(); return; }
+        const canvas = document.createElement('canvas');
+        const scale = Math.min(1, 720/bitmap.width, 480/bitmap.height);
+        canvas.width = Math.max(1, Math.round(bitmap.width*scale));
+        canvas.height = Math.max(1, Math.round(bitmap.height*scale));
+        canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);
+        bitmap.close();
+        extras.set(name, {...extras.get(name), src:canvas.toDataURL()});
+        paint(name);
+        syncEditor();
+      } catch {
+        file.value = '';
+        U.toast('กรุณาเลือกรูป PNG, JPG หรือ WebP ไม่เกิน 5 MB', 'err');
+      }
+    };
+    editor.querySelector('#clearImage').onclick = () => {
+      extras.set(select.value, {text:text.value});
+      paint(select.value); syncEditor();
+    };
+    editor.querySelector('#clearRow').onclick = () => {
+      extras.delete(select.value); paint(select.value); syncEditor();
+    };
+    async function output(pdf) {
+      const page = card.querySelector('#dailyBalanceDocument');
+      try {
+        await document.fonts.ready;
+        await Promise.all(Array.from(page.querySelectorAll('img'), img => img.decode()));
+      } catch { U.toast('โหลดรูปไม่สำเร็จ กรุณาเลือกรูปใหม่', 'err'); return; }
+      if (pdf) await downloadPdf(page);
+      else window.print();
+    }
     const mapping = U.el('<div></div>');
     const rebuild = () => {
       card.innerHTML = ''; card.appendChild(reportNode(reportDate));
+      bindNotes();
       mapping.innerHTML = ''; mapping.appendChild(mappingPanel(reportDate, rebuild));
     };
     toolbar.querySelector('#balanceDate').onchange = e => {
@@ -374,16 +473,17 @@
         e.target.value = reportDate;
         return;
       }
+      if (next !== reportDate) extras.clear();
       reportDate = next; rebuild();
     };
     toolbar.querySelector('#balanceNote').oninput = e => { reportNote = e.target.value; rebuild(); };
     toolbar.querySelector('#refreshBalance').onclick = async () => { await App.reload(true); rebuild(); U.toast('ซิงค์และคำนวณยอดใหม่แล้ว'); };
-    toolbar.querySelector('#printBalance').onclick = () => window.print();
-    toolbar.querySelector('#pdfBalance').onclick = () => downloadPdf(card.querySelector('#dailyBalanceDocument'));
+    toolbar.querySelector('#printBalance').onclick = () => output(false);
+    toolbar.querySelector('#pdfBalance').onclick = () => output(true);
     const excel = U.el('<button class="btn excel" type="button">Excel</button>');
     excel.onclick = () => downloadExcel(reportDate);
     toolbar.appendChild(excel);
-    c.append(toolbar, card, mapping); rebuild();
+    c.append(toolbar, editor, card, mapping); rebuild();
   }
 
   App.register('report-daily-balance', {
