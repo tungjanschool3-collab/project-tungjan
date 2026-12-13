@@ -5,7 +5,7 @@
 window.Exporter = (function () {
 
   // สร้าง worksheet จาก AOA พร้อม merges และความกว้างคอลัมน์
-  function sheetFromAOA(aoa, { merges = [], cols = [], numCols = [] } = {}) {
+  function sheetFromAOA(aoa, { merges = [], cols = [], numCols = [], font = { name: 'Sarabun', sz: 11 }, leftCols = [] } = {}) {
     const ws = XLSX.utils.aoa_to_sheet(aoa);
     if (merges.length) ws['!merges'] = merges.map(m => XLSX.utils.decode_range(m));
     if (cols.length) ws['!cols'] = cols.map(w => ({ wch: w }));
@@ -15,7 +15,10 @@ window.Exporter = (function () {
       for (let C = range.s.c; C <= range.e.c; C++) {
         const addr = XLSX.utils.encode_cell({ r: R, c: C });
         const cell = ws[addr];
-        if (cell) cell.s = { ...(cell.s || {}), font: { ...((cell.s || {}).font || {}), name: 'Sarabun', sz: 11 } };
+        if (cell) {
+          cell.s = { ...(cell.s || {}), font: { ...((cell.s || {}).font || {}), ...font } };
+          if (leftCols.includes(C)) cell.s.alignment = { horizontal: 'left' };
+        }
       }
       for (const C of numCols) {
         const addr = XLSX.utils.encode_cell({ r: R, c: C });

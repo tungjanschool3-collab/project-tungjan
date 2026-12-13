@@ -143,7 +143,8 @@
     const node = U.el(`<section class="daily-balance-page" id="dailyBalanceDocument">
       <div class="report-top"><div class="report-fy">ปีงบประมาณ ${Store.getFY()}</div>
         <div class="report-org">ส่วนราชการ ${U.esc(s.name || '')}</div>
-        <div class="report-title">รายงานเงินคงเหลือประจำวัน</div></div>
+        <div class="report-title">รายงานเงินคงเหลือประจำวัน</div>
+        <div class="report-date">ประจำวันที่ ${U.esc(U.thaiDate(date, { full: true, fullYear: true }))}</div></div>
     <table class="daily-balance-table"><thead><tr><th style="width:36%">ประเภท</th><th style="width:10%">เงินสด</th>
         <th style="width:13%">เงินฝากธนาคาร</th><th style="width:11%">เงินฝาก<br>ส่วนราชการผู้เบิก</th><th style="width:14%">รวม</th><th style="width:16%">หมายเหตุ</th></tr></thead><tbody></tbody></table>
       <div class="daily-balance-words"><b>รวมเป็นเงิน</b>&nbsp;&nbsp; (${U.esc(thaiBahtText(grand.total))})</div>
@@ -229,15 +230,12 @@
   async function downloadPdf(node) {
     if (!window.html2pdf) { U.toast('ยังโหลดตัวสร้าง PDF ไม่สำเร็จ', 'err'); return; }
     U.toast('กำลังสร้างไฟล์ PDF...');
-    // รอให้ Sarabun โหลดครบก่อน html2canvas วาดข้อความลง PDF
-    if (document.fonts) {
-      await Promise.all([
-        document.fonts.load('400 16px Sarabun'),
-        document.fonts.load('500 16px Sarabun'),
-        document.fonts.load('600 16px Sarabun'),
-        document.fonts.load('700 16px Sarabun'),
-        document.fonts.ready
-      ]);
+    try {
+      const faces = await Promise.all([400, 700].map(weight => document.fonts.load(weight + ' 16px "TH Sarabun New"', 'รายงาน')));
+      if (faces.some(matches => !matches.length)) throw new Error('Missing report font');
+    } catch {
+      U.toast('โหลดฟอนต์ TH Sarabun New ไม่สำเร็จ กรุณาลองใหม่', 'err');
+      return;
     }
     // html2pdf lays this clone out inside the printable width of the A4 page.
     const printable = node.cloneNode(true);
@@ -248,7 +246,7 @@
     await html2pdf().set({ margin: [8, 9, 8, 9], filename: `รายงานเงินคงเหลือประจำวัน_${reportDate}.pdf`,
       image: { type: 'jpeg', quality: 0.98 }, html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
       jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }, pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
-    }).from(printable).save();
+    }).from(printable).save().catch(() => U.toast('สร้าง PDF ไม่สำเร็จ กรุณาลองใหม่', 'err'));
   }
 
   function render(c) {
@@ -287,7 +285,7 @@
         ['ปีงบประมาณ',Store.getFY()],['วันที่รายงาน',reportDate],
         ['ประเภท','เงินสด','เงินฝากธนาคาร','เงินฝากส่วนราชการผู้เบิก','รวม'],
         ...rows.map(r=>[r.name,...columns(r)]),['รวมทั้งสิ้น',...columns(grand)],['หมายเหตุ',reportNote]
-      ],{cols:[42,16,20,26,16],numCols:[1,2,3,4]});
+      ],{cols:[42,16,20,26,16],numCols:[1,2,3,4],font:{name:'TH Sarabun New',sz:14},leftCols:[0]});
     };
     toolbar.appendChild(excel);
     c.append(toolbar, card, mapping); rebuild();

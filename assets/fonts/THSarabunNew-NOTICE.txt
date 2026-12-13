@@ -1,0 +1,5 @@
+TH Sarabun New font files from the unmodified upstream distribution
+https://www.f0nt.com/download/sipafonts/THSarabunNew.zip
+Copyright Software Industry Promotion Agency (SIPA).
+See the license and font embedding exception embedded in the TTF files.
+The GNU General Public License version 2 text is included in GPL-2.0.txt.
