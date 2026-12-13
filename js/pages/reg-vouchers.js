@@ -95,6 +95,7 @@
       <button class="btn print" id="printBtn">PDF / พิมพ์ A4</button>
       <button class="btn excel" id="xlsBtn">Excel ตามที่แสดง</button>
       <button class="btn excel" id="xlsAllBtn">Excel ทั้งปี (แยกรายเดือน)</button>
+      <button type="button" class="btn primary" id="registerZip" aria-live="polite">ดาวน์โหลด ZIP ทั้งปี 4 เล่ม (PDF + Excel)</button>
     </div>`);
     const types = tools.querySelector('#vKind'), dates = tools.querySelector('#mSel');
     types.add(new Option('ทุกประเภท',''));
@@ -119,6 +120,8 @@
         groups.map(g=>workbookSheet(g,month,school,g.kind)), {repeatRows:3});
     }
     types.onchange = dates.onchange = refresh;
+    tools.querySelector('#registerZip').onclick = e => RegisterZip.byType(
+      e.currentTarget,'ทะเบียน_บค_บร_บจ_บย',false,kinds,groupsFor(txns,'',''),sheet,workbookSheet,school);
     tools.querySelector('#xlsAllBtn').onclick = () => {
       const all = [...new Set(txns.filter(typeOf).map(t=>U.ymOf(t.txn_date)))].sort();
       const sheets = all.flatMap(m=>groupsFor(txns,m,selected).map(g=>workbookSheet(g,m,school,g.kind+' '+m)));
