@@ -30,7 +30,7 @@
   }
 
   // Split only between rows. Keep totals and signatures together.
-  async function bookPdf(forms, host, check, landscape) {
+  async function bookPdf(forms, host, check, {landscape,report}) {
     const innerWidth = landscape ? 281 : 194;
     const innerHeight = landscape ? 194 : 281;
     const options = {margin:8,jsPDF:{unit:'mm',format:'a4',orientation:landscape?'landscape':'portrait'},
@@ -38,7 +38,7 @@
       image:{type:'jpeg',quality:0.96}};
     let pdf;
     for (const form of forms) {
-      const sheet = form.querySelector('.sheet');
+      const sheet = report ? form : form.querySelector('.sheet');
       host.replaceChildren(U.el('<style>.html2pdf__container{left:0!important;top:0!important;margin:0!important;transform:none!important}</style>'),sheet);
       // Keep a small inset for fractional CSS pixels at non-default browser zoom.
       Object.assign(sheet.style,{width:'100%',boxSizing:'border-box',padding:'0 14px',margin:'0'});
@@ -54,14 +54,14 @@
         }
         table.prepend(columns);
       } else {
-        sheet.classList.add(landscape ? 'order-card' : 'voucher-card');
+        if (!report) sheet.classList.add(landscape ? 'order-card' : 'voucher-card');
         sheet.style.minWidth = '0';
-        sheet.querySelector('.sign-row').style.fontSize = '16px';
+        if (!report) sheet.querySelector('.sign-row').style.fontSize = '16px';
       }
       table.style.tableLayout='fixed';
       for (const cell of sheet.querySelectorAll('th,td')) {
         cell.style.overflowWrap='anywhere';
-        if (cell.classList.contains('num')) {
+        if (!report && cell.classList.contains('num')) {
           Object.assign(cell.style,{whiteSpace:'nowrap',paddingInline:'1px',fontSize:offbudget?'13px':landscape?'16px':'14px'});
         }
       }
@@ -69,11 +69,13 @@
       await document.fonts.ready;
       freezeLines(sheet);
       const body = sheet.querySelector('tbody');
-      const signatures = sheet.querySelector('.sign-row');
+      const signatures = report==='balance'
+        ? [sheet.querySelector('.daily-balance-words'),sheet.querySelector('.daily-balance-signatures')]
+        : [sheet.querySelector(report==='projects' ? '.project-report-signers' : '.sign-row')];
       const rows = Array.from(body.rows);
-      const totals = rows.splice(-body.querySelectorAll('tr.sum').length);
+      const totals = rows.splice(report ? -1 : -body.querySelectorAll('tr.sum').length);
       body.replaceChildren();
-      signatures.remove();
+      signatures.forEach(el=>el.remove());
       const maxHeight = sheet.offsetWidth * (innerHeight-4) / innerWidth;
       const draw = async () => {
         check();
@@ -96,15 +98,15 @@
         }
       }
       body.append(...totals);
-      sheet.appendChild(signatures);
+      sheet.append(...signatures);
       if (sheet.offsetHeight>maxHeight && body.rows.length>totals.length+1) {
         const last = body.rows[body.rows.length-totals.length-1];
         last.remove();
         totals.forEach(t=>t.remove());
-        signatures.remove();
+        signatures.forEach(el=>el.remove());
         await draw();
         body.replaceChildren(last,...totals);
-        sheet.appendChild(signatures);
+        sheet.append(...signatures);
       }
       await draw();
     }
@@ -132,7 +134,7 @@
         host.style.width = layout.landscape ? '281mm' : '194mm';
         button.textContent = 'กำลังจัดเล่ม '+(i+1)+' / '+books.length;
         files['Excel/'+book.name+'.xlsx'] = Exporter.sheetsA4Bytes(book.sheets,layout);
-        files['PDF/'+book.name+'.pdf'] = await bookPdf(book.forms,host,check,layout.landscape);
+        files['PDF/'+book.name+'.pdf'] = await bookPdf(book.forms,host,check,layout);
       }
       check();
       const blob = new Blob([fflate.zipSync(files,{level:0})],{type:'application/zip'});

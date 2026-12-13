@@ -268,7 +268,7 @@
     }).from(printable).save().catch(() => U.toast('สร้าง PDF ไม่สำเร็จ กรุณาลองใหม่', 'err'));
   }
 
-  function downloadExcel(date) {
+  function balanceSheet(date) {
     if (!window.XLSX) { U.toast('ยังโหลดไลบรารี Excel ไม่สำเร็จ', 'err'); return; }
     const school = Store.data().school || {}, rows = reportRows(date), grand = totals(rows);
     const values = [], merges = [], heights = [], styles = [];
@@ -332,7 +332,25 @@
         if (table !== 'body') cell.s.fill = { patternType: 'solid', fgColor: { rgb: 'F4F5F1' } };
       }
     }));
+    return ws;
+  }
+
+  function downloadExcel(date) {
+    const ws = balanceSheet(date);
+    if (!ws) return;
     Exporter.downloadA4(`รายงานเงินคงเหลือ-${date}.xlsx`, 'เงินคงเหลือประจำวัน', ws);
+  }
+
+  function zipBooks() {
+    const date = Store.fyOfDate(reportDate) === Store.getFY() ? reportDate : Store.defaultDateForFY();
+    const node = reportNode(date);
+    node.removeAttribute('id');
+    return [{
+      name:'01 รายงานเงินคงเหลือประจำวัน_'+date,
+      layout:{landscape:false,fitHeight:1,report:'balance'},
+      sheets:[{name:'เงินคงเหลือประจำวัน',ws:balanceSheet(date)}],
+      forms:[node]
+    }];
   }
 
   function render(c) {
@@ -371,6 +389,6 @@
   App.register('report-daily-balance', {
     title: 'รายงานเงินคงเหลือประจำวัน',
     subtitle: 'ซิงค์ยอดจากทุกบัญชี คำนวณถึงวันที่เลือก และดาวน์โหลดเป็น PDF A4',
-    render, rowsAt,
+    render, rowsAt, zipBooks, bookCount:()=>1,
   });
 })();

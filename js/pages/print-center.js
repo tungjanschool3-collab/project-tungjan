@@ -6,7 +6,9 @@
   const registers = [
     ['reg-offbudget','01 เงินนอกงบประมาณ'],
     ['reg-vouchers','02 บค บร บจ บย'],
-    ['reg-orders','03 ใบสั่งซื้อ ใบสั่งจ้าง ไปราชการ']
+    ['reg-orders','03 ใบสั่งซื้อ ใบสั่งจ้าง ไปราชการ'],
+    ['report-daily-balance','04 รายงาน'],
+    ['report-projects','04 รายงาน']
   ];
 
   function allBooks() {

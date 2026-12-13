@@ -196,7 +196,7 @@
   function download(name,data){const blob=new Blob([String.fromCharCode(0xFEFF)+data.map(r=>r.map(csvCell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);}
   function template(){download('แม่แบบรายงานงบโครงการ.csv',[headers(),[1,'โครงการตัวอย่าง','กิจกรรมตัวอย่าง',100000,20000,20000,20000,20000,10000,10000,45000,10000,12000,13000,10000,55000,45]]);U.toast('ดาวน์โหลดไฟล์ตัวอย่างแล้ว');}
   async function importCSV(file){if(!window.XLSX){U.toast('ยังโหลดตัวอ่านไฟล์ไม่สำเร็จ','err');return;}let a;try{const buf=await file.arrayBuffer(),wb=XLSX.read(new Uint8Array(buf),{type:'array'});a=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,blankrows:false,defval:''});}catch(e){U.toast('อ่านไฟล์ไม่สำเร็จ: '+(e.message||e),'err');return;}if(!a||a.length<2){U.toast('ไฟล์ว่าง','err');return;}const hs=a[0].map(h=>String(h||'').toLowerCase().trim()),idx={};COLS.forEach(c=>idx[c[0]]=hs.findIndex(h=>c[2].some(m=>h.includes(m.toLowerCase()))));if(idx.project<0){U.toast('ไม่พบคอลัมน์ “ชื่อโครงการ”','err');return;}const get=(r,k)=>idx[k]>=0?r[idx[k]]:'',items=a.slice(1).map(r=>{const name=String(get(r,'project')||'').trim();if(!name)return null;const sr=Array.from({length:4},(_,i)=>num(get(r,`s${i+1}`))),sv=get(r,'spent');return{name,budget:num(get(r,'received')),activity:String(get(r,'activity')||'').trim(),allocations:Array.from({length:6},(_,i)=>num(get(r,`a${i+1}`))),spentRounds:sr,spent:sv===''?sr.reduce((x,y)=>x+y,0):num(sv)};}).filter(Boolean);if(!items.length){U.toast('ไม่พบข้อมูลโครงการ','err');return;}App.confirmDialog(`พบ ${items.length} รายการ — ยืนยันนำเข้า? รายการเดิมที่ชื่อโครงการและกิจกรรมตรงกันจะถูกอัปเดต`,async()=>{try{const fy=Store.getFY(),existing=Store.projectsFY(),used=new Set();let added=0,updated=0;for(const x of items){const found=existing.find(p=>!used.has(p.id)&&(p.name||'').trim()===x.name&&meta(p.note).activity===x.activity),m={activity:x.activity,allocations:x.allocations,spentRounds:x.spentRounds,importedSpent:x.spent,note:found?meta(found.note).note:'',summary:found?summaryNote(found.note):undefined};if(found){used.add(found.id);await Store.update('projects',found.id,{budget:x.budget,budget_adjust:0,note:encode(m)});updated++;}else{await Store.insert('projects',{name:x.name,budget:x.budget,budget_adjust:0,note:encode(m),fiscal_year:fy,sort:(existing.length+added+1)*10,active:true});added++;}}U.toast(`นำเข้าแล้ว: เพิ่ม ${added} / อัปเดต ${updated}`);await Store.loadAll();App.go('report-projects');}catch(e){U.toast('นำเข้าไม่สำเร็จ: '+(e.message||e),'err');}},{danger:false,yes:'นำเข้า'});}
-  function excel(rs, school) {
+  function projectSheet(rs, school) {
     if (!window.XLSX) { U.toast('ยังโหลดไลบรารี Excel ไม่สำเร็จ', 'err'); return; }
     const report = exportRows(rs);
     const makeSignerRow = labels => {
@@ -229,7 +229,25 @@
       if (inTable) cell.s.border = { top: edge, bottom: edge, left: edge, right: edge };
       if (r === 3) cell.s.fill = { patternType: 'solid', fgColor: { rgb: 'F4F5F1' } };
     }));
+    return ws;
+  }
+
+  function zipBooks() {
+    const rs = rows(), school = Store.data().school || {};
+    const form = printSheet(rs,school);
+    form.classList.remove('print-only');
+    return [{
+      name:'02 รายงานงบโครงการ',
+      layout:{landscape:true,repeatRows:4,report:'projects'},
+      sheets:[{name:'งบโครงการ',ws:projectSheet(rs,school)}],
+      forms:[form]
+    }];
+  }
+
+  function excel(rs, school) {
+    const ws = projectSheet(rs,school);
+    if (!ws) return;
     Exporter.downloadA4('รายงานงบโครงการ.xlsx', 'งบโครงการ', ws, { landscape: true, repeatRows: 4 });
   }
-  App.register('report-projects',{title:'รายงานงบโครงการ',subtitle:'ดูจำนวนเงินและเปอร์เซ็นต์การใช้จ่ายของแต่ละโครงการและกิจกรรมย่อย',render});
+  App.register('report-projects',{zipBooks,bookCount:()=>1,title:'รายงานงบโครงการ',subtitle:'ดูจำนวนเงินและเปอร์เซ็นต์การใช้จ่ายของแต่ละโครงการและกิจกรรมย่อย',render});
 })();

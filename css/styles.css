@@ -326,6 +326,9 @@ table.reg tr.sum td{font-weight:700;background:#fafafa}
 @font-face{font-family:'TH Sarabun New';src:url('../assets/fonts/THSarabunNew%20Bold.ttf') format('truetype');font-weight:700;font-display:swap}
 @media print{
   @page projectBudget{size:A4 landscape;margin:9mm}
+}
+/* The same project form is also rendered offscreen for the ZIP. */
+@media all{
   .project-report{page:projectBudget;width:100%;font:12pt 'TH Sarabun New',Tahoma,sans-serif;color:#111}
   .project-report-year{text-align:right}
   .project-report h1,.project-report-school{text-align:center;margin:0}
