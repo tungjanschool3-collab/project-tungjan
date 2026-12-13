@@ -462,3 +462,19 @@ table.reg tr.sum td{font-weight:700;background:#fafafa}
   .voucher-reg tr,.voucher-card .sign-row{break-inside:avoid}
   .voucher-reg tr.sum,.voucher-card .sign-row{break-before:avoid}
 }
+
+.order-card .order-sheet,.order-card .order-reg,.order-card .sign-row{font-family:'TH Sarabun New',Sarabun,sans-serif}
+.order-card .order-reg{table-layout:fixed;font-size:16px}
+.order-card .order-reg td,.order-card .order-reg th{vertical-align:middle;padding:4px;overflow-wrap:anywhere;font-size:16px;line-height:1.2}
+.order-card .order-reg .num{white-space:nowrap}
+.order-card .doc-head .t1,.order-card .doc-head .t2{font-size:20px}
+.order-card .sign-row{font-size:16px}
+@media screen{.order-card{overflow-x:auto}.order-sheet{min-width:810px}}
+@media print{
+  @page orderLandscape{size:A4 landscape;margin:9mm}
+  .order-card,.order-sheet{page:orderLandscape;overflow:visible}
+  .order-card + .order-card{break-before:page}
+  .order-reg thead{display:table-header-group}
+  .order-reg tr,.order-card .sign-row{break-inside:avoid}
+  .order-reg tr.sum,.order-card .sign-row{break-before:avoid}
+}
