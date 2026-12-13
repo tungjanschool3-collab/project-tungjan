@@ -4,6 +4,7 @@
 (function () {
   let reportDate = U.todayISO();
   let reportNote = '';
+  const committeeStatement = 'คณะกรรมการเก็บรักษาเงินได้ตรวจนับเงินสดคงเหลือประจำวันถูกต้อง ตามรายการข้างต้นแล้ว และได้นำเงินสดเก็บรักษาไว้ในตู้นิรภัยเป็นที่เรียบร้อยแล้ว';
 
   function normalize(v) { return String(v || '').toLowerCase().replace(/\s+/g, ''); }
   const REPORT_NAMES = [
@@ -173,7 +174,7 @@
       <div class="daily-balance-signatures"><div class="sign-two">
         <div>ลงชื่อ........................................ ผู้จัดทำรายการ<br>(${U.esc(s.finance_officer || '')})<br>ตำแหน่ง ครู</div>
         <div>ลงชื่อ........................................ ผู้ตรวจ<br>(${U.esc(s.auditor || '')})<br>ตำแหน่ง ครู</div></div>
-        <div>คณะกรรมการเก็บรักษาเงินได้ตรวจนับเงินสดคงเหลือประจำวันถูกต้อง ตามรายการข้างต้นแล้ว และได้นำเงินสดเก็บรักษาไว้ในตู้นิรภัยเป็นที่เรียบร้อยแล้ว</div>
+        <div>${committeeStatement}</div>
         <div class="committee">${[1,2,3].map(() => '<div><div class="line"></div>กรรมการ</div>').join('')}</div>
         <div class="sign-one">ลงชื่อ........................................ หัวหน้าหน่วยงานย่อย<br>(${U.esc(s.director || '')})<br>ตำแหน่ง ผู้อำนวยการ${U.esc(s.name || 'โรงเรียน')}</div></div>
     </section>`);
@@ -267,6 +268,73 @@
     }).from(printable).save().catch(() => U.toast('สร้าง PDF ไม่สำเร็จ กรุณาลองใหม่', 'err'));
   }
 
+  function downloadExcel(date) {
+    if (!window.XLSX) { U.toast('ยังโหลดไลบรารี Excel ไม่สำเร็จ', 'err'); return; }
+    const school = Store.data().school || {}, rows = reportRows(date), grand = totals(rows);
+    const values = [], merges = [], heights = [], styles = [];
+    const add = (cells, { spans = [], height, bold, align, table } = {}) => {
+      values.push(cells);
+      const row = values.length;
+      spans.forEach(([first, last]) => merges.push(`${first}${row}:${last}${row}`));
+      heights.push(height ? { hpt: height } : {});
+      styles.push({ bold, align, table });
+    };
+    const full = [['A', 'F']], halves = [['A', 'C'], ['D', 'F']];
+    const centered = { spans: full, align: 'center' };
+    const paired = { spans: halves, align: 'center' };
+    const columns = r => [r.cash, r.bank, r.gov, r.total];
+    add([`ปีงบประมาณ ${Store.getFY()}`], { spans: full, align: 'right', height: 20 });
+    add([`ส่วนราชการ ${school.name || ''}`], { ...centered, bold: true, height: 19 });
+    add(['รายงานเงินคงเหลือประจำวัน'], { ...centered, bold: true, height: 19 });
+    add([`ประจำวันที่ ${U.thaiDate(date, { full: true, fullYear: true })}`], { ...centered, bold: true, height: 22 });
+    add(['ประเภท', 'เงินสด', 'เงินฝาก\nธนาคาร', 'เงินฝาก\nส่วนราชการ\nผู้เบิก', 'รวม', 'หมายเหตุ'],
+      { table: 'heading', align: 'center', bold: true, height: 58 });
+    for (const [label, budget] of [['เงินงบประมาณ', true], ['เงินนอกงบประมาณ', false]]) {
+      add([label, '', '', '', '', ''], { spans: full, table: 'section', bold: true, height: 18 });
+      const group = rows.filter(r => r.budget === budget);
+      group.forEach(r => add([r.name, ...columns(r), r.note || ''], { table: 'body' }));
+      if (!group.length) add(['ไม่มีรายการ', '-', '-', '-', '-', ''], { table: 'body' });
+    }
+    add(['รวมทั้งสิ้น', ...columns(grand), ''], { table: 'body', bold: true, height: 20 });
+    add([`รวมเป็นเงิน (${thaiBahtText(grand.total)})`], { ...centered, height: 22 });
+    const pairedRow = (left, right) => add([left, null, null, right], { ...paired, height: 18 });
+    pairedRow('ลงชื่อ............................ ผู้จัดทำรายการ', 'ลงชื่อ............................ ผู้ตรวจ');
+    pairedRow(`(${school.finance_officer || ''})`, `(${school.auditor || ''})`);
+    pairedRow('ตำแหน่ง ครู', 'ตำแหน่ง ครู');
+    add([committeeStatement], { ...centered, height: 34 });
+    add(['............................', null, '............................', null, '............................', null],
+      { spans: [['A', 'B'], ['C', 'D'], ['E', 'F']], align: 'center', height: 17 });
+    add(['กรรมการ', null, 'กรรมการ', null, 'กรรมการ', null],
+      { spans: [['A', 'B'], ['C', 'D'], ['E', 'F']], align: 'center', height: 17 });
+    add(['ลงชื่อ............................ หัวหน้าหน่วยงานย่อย'], { ...centered, height: 22 });
+    add([`(${school.director || ''})`], { ...centered, height: 18 });
+    add([`ตำแหน่ง ผู้อำนวยการ${school.name || 'โรงเรียน'}`], { ...centered, height: 18 });
+
+    const ws = Exporter.sheetFromAOA(values, {
+      merges, cols: [36, 11, 15, 15, 15, 19], numCols: [1, 2, 3, 4],
+      font: { name: 'TH Sarabun New', sz: 14 }
+    });
+    ws['!rows'] = heights;
+    const edge = { style: 'thin', color: { rgb: '111111' } };
+    values.forEach((cells, row) => cells.forEach((_, col) => {
+      const cell = ws[XLSX.utils.encode_cell({ r: row, c: col })];
+      if (!cell) return;
+      const { bold, align, table } = styles[row];
+      cell.s.font.bold = Boolean(bold);
+      cell.s.alignment = {
+        horizontal: table && col === 0 ? 'left' : align || (col === 5 ? 'center' : undefined),
+        vertical: 'center', wrapText: true
+      };
+      if (table) {
+        cell.s.border = table === 'section'
+          ? { top: edge, bottom: edge, ...(col === 0 ? { left: edge } : {}), ...(col === 5 ? { right: edge } : {}) }
+          : { top: edge, bottom: edge, left: edge, right: edge };
+        if (table !== 'body') cell.s.fill = { patternType: 'solid', fgColor: { rgb: 'F4F5F1' } };
+      }
+    }));
+    Exporter.downloadA4(`รายงานเงินคงเหลือ-${date}.xlsx`, 'เงินคงเหลือประจำวัน', ws);
+  }
+
   function render(c) {
     if (Store.fyOfDate(reportDate) !== Store.getFY()) reportDate = Store.defaultDateForFY();
     const endYear = Store.getFY() - 543;
@@ -295,16 +363,7 @@
     toolbar.querySelector('#printBalance').onclick = () => window.print();
     toolbar.querySelector('#pdfBalance').onclick = () => downloadPdf(card.querySelector('#dailyBalanceDocument'));
     const excel = U.el('<button class="btn excel" type="button">Excel</button>');
-    excel.onclick = () => {
-      const rows = reportRows(reportDate), grand = totals(rows);
-      const columns = r => [r.cash, r.bank, r.gov, r.total];
-      Exporter.download('รายงานเงินคงเหลือ-'+reportDate+'.xlsx','เงินคงเหลือประจำวัน',[
-        ['รายงานเงินคงเหลือประจำวัน',Store.data().school?.name||''],
-        ['ปีงบประมาณ',Store.getFY()],['วันที่รายงาน',reportDate],
-        ['ประเภท','เงินสด','เงินฝากธนาคาร','เงินฝากส่วนราชการผู้เบิก','รวม','หมายเหตุ'],
-        ...rows.map(r=>[r.name,...columns(r),r.note || '']),['รวมทั้งสิ้น',...columns(grand)]
-      ],{cols:[42,16,20,26,16,30],numCols:[1,2,3,4],font:{name:'TH Sarabun New',sz:14},leftCols:[0],wrapCols:[5]});
-    };
+    excel.onclick = () => downloadExcel(reportDate);
     toolbar.appendChild(excel);
     c.append(toolbar, card, mapping); rebuild();
   }
