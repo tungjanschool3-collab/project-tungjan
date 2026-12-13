@@ -5,11 +5,10 @@
 window.Exporter = (function () {
 
   // สร้าง worksheet จาก AOA พร้อม merges และความกว้างคอลัมน์
-  function sheetFromAOA(aoa, { merges = [], cols = [], numCols = [], font = { name: 'Sarabun', sz: 11 }, leftCols = [] } = {}) {
+  function sheetFromAOA(aoa, { merges = [], cols = [], numCols = [], font = { name: 'Sarabun', sz: 11 }, leftCols = [], wrapCols = [] } = {}) {
     const ws = XLSX.utils.aoa_to_sheet(aoa);
     if (merges.length) ws['!merges'] = merges.map(m => XLSX.utils.decode_range(m));
     if (cols.length) ws['!cols'] = cols.map(w => ({ wch: w }));
-    // ใช้ Sarabun ให้ตรงกับหน้าเว็บกับทุกเซลล์ในไฟล์ Excel
     const range = XLSX.utils.decode_range(ws['!ref']);
     for (let R = range.s.r; R <= range.e.r; R++) {
       for (let C = range.s.c; C <= range.e.c; C++) {
@@ -18,6 +17,7 @@ window.Exporter = (function () {
         if (cell) {
           cell.s = { ...(cell.s || {}), font: { ...((cell.s || {}).font || {}), ...font } };
           if (leftCols.includes(C)) cell.s.alignment = { horizontal: 'left' };
+          if (wrapCols.includes(C)) cell.s.alignment = { ...cell.s.alignment, wrapText: true };
         }
       }
       for (const C of numCols) {

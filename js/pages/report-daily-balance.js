@@ -16,12 +16,12 @@
     ['เงินบริจาคกองทุนเพื่อการศึกษา', ['kongtun', 'เงินบริจาคกองทุน', 'กองทุนเพื่อการศึกษา']],
     ['เงินอุดหนุนรายหัวอนุบาล', ['anuban_udnun', 'อนุบาลอุดหนุน', 'อุดหนุนรายหัวอนุบาล']],
     ['เงินอุดหนุนรายหัวประถม', ['prathom_udnun', 'ประถมอุดหนุน', 'อุดหนุนรายหัวประถม']],
-    ['เงินกิจกรรมพัฒนาผู้เรียน', ['pattana', 'กิจกรรมพัฒนาผู้เรียน']],
+    ['เงินกิจกรรมพัฒนาผู้เรียน', ['pattana', 'กิจกรรมพัฒนาผู้เรียน', 'พัฒนาผู้เรียน']],
     ['เงินค่าหนังสือเรียน', ['book', 'หนังสือเรียน']],
     ['เงินค่าเครื่องแบบนักเรียน', ['uniform', 'เครื่องแบบนักเรียน']],
     ['เงินค่าอุปกรณ์การเรียน', ['upakorn', 'อุปกรณ์การเรียน']],
     ['เงินอุดหนุนปัจจัยพื้นฐานนักเรียนยากจน', ['yakjon', 'ปัจจัยพื้นฐานนักเรียนยากจน']],
-    ['เงินอุดหนุนนักเรียนยากจนพิเศษแบบมีเงื่อนไข', ['yakjon_special', 'ยากจนพิเศษ', 'แบบมีเงื่อนไข']],
+    ['เงินอุดหนุนนักเรียนยากจนพิเศษแบบมีเงื่อนไข', ['yakjon_special', 'ปัจจัยพื้นฐานนักเรียนยากจนพิเศษ', 'ยากจนพิเศษ', 'แบบมีเงื่อนไข']],
     ['เงินอุดหนุนโครงการอาหารกลางวัน', ['ahan_klangwan', 'โครงการอาหารกลางวัน', 'อาหารกลางวัน']],
   ];
   const MAPPING_KEY = 'dailyBalanceAccountMapping';
@@ -33,7 +33,18 @@
   }
   function inferredName(a) {
     const text = normalize(`${a.code || ''} ${a.name || ''}`);
-    return (REPORT_NAMES.find(([, keys]) => keys.some(k => text.includes(normalize(k)))) || [a.name || 'ไม่ระบุชื่อบัญชี'])[0];
+    let name = a.name || 'ไม่ระบุชื่อบัญชี';
+    let matchLength = 0;
+    for (const [reportName, keys] of REPORT_NAMES) {
+      for (const key of keys) {
+        const alias = normalize(key);
+        if (alias.length > matchLength && text.includes(alias)) {
+          name = reportName;
+          matchLength = alias.length;
+        }
+      }
+    }
+    return name;
   }
   function officialName(a) {
     const setting = mappingData()[a.id] || {};
@@ -138,15 +149,26 @@
     return prefix + integerText(integer) + 'บาท' + (satang === '00' ? 'ถ้วน' : underMillion(satang) + 'สตางค์');
   }
 
+  function reportRows(date) {
+    const rows = groupedRows(rowsAt(date));
+    const noteLines = reportNote.split(/\r?\n/);
+    const other = rows.filter(r => !r.budget);
+    other.forEach((row, index) => {
+      row.note = index === other.length - 1 ? noteLines.slice(index).join('\n') : noteLines[index] || '';
+    });
+    return rows;
+  }
+
   function reportNode(date) {
-    const s = Store.data().school || {}, rows = groupedRows(rowsAt(date)), grand = totals(rows);
+    const s = Store.data().school || {}, rows = reportRows(date), grand = totals(rows);
     const node = U.el(`<section class="daily-balance-page" id="dailyBalanceDocument">
       <div class="report-top"><div class="report-fy">ปีงบประมาณ ${Store.getFY()}</div>
         <div class="report-org">ส่วนราชการ ${U.esc(s.name || '')}</div>
         <div class="report-title">รายงานเงินคงเหลือประจำวัน</div>
         <div class="report-date">ประจำวันที่ ${U.esc(U.thaiDate(date, { full: true, fullYear: true }))}</div></div>
-    <table class="daily-balance-table"><thead><tr><th style="width:36%">ประเภท</th><th style="width:10%">เงินสด</th>
-        <th style="width:13%">เงินฝากธนาคาร</th><th style="width:11%">เงินฝาก<br>ส่วนราชการผู้เบิก</th><th style="width:14%">รวม</th><th style="width:16%">หมายเหตุ</th></tr></thead><tbody></tbody></table>
+    <table class="daily-balance-table"><colgroup>${[33, 10, 14, 13, 13, 17].map(width => `<col style="width:${width}%">`).join('')}</colgroup>
+      <thead><tr><th>ประเภท</th><th>เงินสด</th><th>เงินฝาก<br>ธนาคาร</th>
+        <th>เงินฝาก<br>ส่วนราชการ<br>ผู้เบิก</th><th>รวม</th><th>หมายเหตุ</th></tr></thead><tbody></tbody></table>
       <div class="daily-balance-words"><b>รวมเป็นเงิน</b>&nbsp;&nbsp; (${U.esc(thaiBahtText(grand.total))})</div>
       <div class="daily-balance-signatures"><div class="sign-two">
         <div>ลงชื่อ........................................ ผู้จัดทำรายการ<br>(${U.esc(s.finance_officer || '')})<br>ตำแหน่ง ครู</div>
@@ -156,17 +178,15 @@
         <div class="sign-one">ลงชื่อ........................................ หัวหน้าหน่วยงานย่อย<br>(${U.esc(s.director || '')})<br>ตำแหน่ง ผู้อำนวยการ${U.esc(s.name || 'โรงเรียน')}</div></div>
     </section>`);
     const body = node.querySelector('tbody');
-    const noteLines = String(reportNote || '').split(/\r?\n/);
-    [['เงินงบประมาณ', rows.filter(r => isBudgetAccount(r.account)), false],
-      ['เงินนอกงบประมาณ', rows.filter(r => !isBudgetAccount(r.account)), true]].forEach(([label, group, showNote]) => {
+    [['เงินงบประมาณ', rows.filter(r => r.budget)],
+      ['เงินนอกงบประมาณ', rows.filter(r => !r.budget)]].forEach(([label, group]) => {
       body.appendChild(U.el(`<tr class="section"><td colspan="6">${label}</td></tr>`));
       if (!group.length) body.appendChild(U.el('<tr><td>ไม่มีรายการ</td><td class="num">-</td><td class="num">-</td><td class="num">-</td><td class="num">-</td><td></td></tr>'));
-      group.forEach((r, i) => {
-        const note = showNote ? (i === group.length - 1 ? noteLines.slice(i).join('\n') : (noteLines[i] || '')) : '';
+      group.forEach(r => {
         const rowClass = r.name === 'เงินประกันสัญญา (เงินส่วนราชการเป็นผู้เบิก)' ? ' class="contract-deposit-row"' : '';
         body.appendChild(U.el(`<tr${rowClass}><td>${U.esc(r.name)}</td><td class="num">${U.money0(r.cash) || '-'}</td>
           <td class="num">${U.money0(r.bank) || '-'}</td><td class="num">${U.money0(r.gov) || '-'}</td><td class="num">${U.money0(r.total) || '-'}</td>
-          <td class="daily-report-note">${U.esc(note)}</td></tr>`));
+          <td class="daily-report-note">${U.esc(r.note || '')}</td></tr>`));
       });
     });
     body.appendChild(U.el(`<tr class="total"><td class="c">รวมเป็นเงิน</td><td class="num">${U.money(grand.cash)}</td><td class="num">${U.money(grand.bank)}</td>
@@ -237,15 +257,13 @@
       U.toast('โหลดฟอนต์ TH Sarabun New ไม่สำเร็จ กรุณาลองใหม่', 'err');
       return;
     }
-    // html2pdf lays this clone out inside the printable width of the A4 page.
+    // Use a fixed capture width inside the A4 margins, independent of the viewport.
     const printable = node.cloneNode(true);
-    Object.assign(printable.style, { width: '100%', maxWidth: '100%', margin: '0', padding: '0 2px' });
-    const headings = printable.querySelectorAll('th');
-    headings[2].innerHTML = 'เงินฝาก<br>ธนาคาร';
-    headings[3].innerHTML = 'เงินฝาก<br>ส่วนราชการ<br>ผู้เบิก';
+    Object.assign(printable.style, { boxSizing: 'border-box', width: '190mm', maxWidth: 'none', margin: '0', padding: '1mm' });
     await html2pdf().set({ margin: [8, 9, 8, 9], filename: `รายงานเงินคงเหลือประจำวัน_${reportDate}.pdf`,
       image: { type: 'jpeg', quality: 0.98 }, html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
-      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }, pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
+      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+      pagebreak: { mode: ['css'], avoid: ['tr', '.daily-balance-signatures'] }
     }).from(printable).save().catch(() => U.toast('สร้าง PDF ไม่สำเร็จ กรุณาลองใหม่', 'err'));
   }
 
@@ -278,14 +296,14 @@
     toolbar.querySelector('#pdfBalance').onclick = () => downloadPdf(card.querySelector('#dailyBalanceDocument'));
     const excel = U.el('<button class="btn excel" type="button">Excel</button>');
     excel.onclick = () => {
-      const rows = groupedRows(rowsAt(reportDate)), grand = totals(rows);
+      const rows = reportRows(reportDate), grand = totals(rows);
       const columns = r => [r.cash, r.bank, r.gov, r.total];
       Exporter.download('รายงานเงินคงเหลือ-'+reportDate+'.xlsx','เงินคงเหลือประจำวัน',[
         ['รายงานเงินคงเหลือประจำวัน',Store.data().school?.name||''],
         ['ปีงบประมาณ',Store.getFY()],['วันที่รายงาน',reportDate],
-        ['ประเภท','เงินสด','เงินฝากธนาคาร','เงินฝากส่วนราชการผู้เบิก','รวม'],
-        ...rows.map(r=>[r.name,...columns(r)]),['รวมทั้งสิ้น',...columns(grand)],['หมายเหตุ',reportNote]
-      ],{cols:[42,16,20,26,16],numCols:[1,2,3,4],font:{name:'TH Sarabun New',sz:14},leftCols:[0]});
+        ['ประเภท','เงินสด','เงินฝากธนาคาร','เงินฝากส่วนราชการผู้เบิก','รวม','หมายเหตุ'],
+        ...rows.map(r=>[r.name,...columns(r),r.note || '']),['รวมทั้งสิ้น',...columns(grand)]
+      ],{cols:[42,16,20,26,16,30],numCols:[1,2,3,4],font:{name:'TH Sarabun New',sz:14},leftCols:[0],wrapCols:[5]});
     };
     toolbar.appendChild(excel);
     c.append(toolbar, card, mapping); rebuild();
