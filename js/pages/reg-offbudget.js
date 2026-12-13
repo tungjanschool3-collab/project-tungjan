@@ -336,7 +336,9 @@
     let pdf;
     for (const form of forms) {
       const sheet = form.querySelector('.sheet');
-      host.replaceChildren(sheet);
+      host.replaceChildren(U.el('<style>.html2pdf__container{left:0!important;top:0!important;margin:0!important;transform:none!important}</style>'),sheet);
+      // Keep a small inset for fractional CSS pixels at non-default browser zoom.
+      Object.assign(sheet.style,{width:'100%',boxSizing:'border-box',padding:'0 14px',margin:'0'});
       const table = sheet.querySelector('table');
       const columns = document.createElement('colgroup');
       // Resolve the original two-tier heading before splitting the body across pages.
@@ -347,7 +349,12 @@
       }
       table.prepend(columns);
       table.style.tableLayout='fixed';
-      for (const cell of sheet.querySelectorAll('th,td')) cell.style.overflowWrap='anywhere';
+      for (const cell of sheet.querySelectorAll('th,td')) {
+        cell.style.overflowWrap='anywhere';
+        if (cell.classList.contains('num')) {
+          Object.assign(cell.style,{whiteSpace:'nowrap',paddingInline:'1px',fontSize:'13px'});
+        }
+      }
       await Promise.all([...sheet.querySelectorAll('img')].map(img=>img.decode()));
       await document.fonts.ready;
       freezeLines(sheet);
