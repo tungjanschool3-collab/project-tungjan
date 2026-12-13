@@ -31,15 +31,130 @@
       const card=U.el(`<section class="project-budget-card"><header><span class="project-number">${i+1}</span><h3>${U.esc(r.p.name)}</h3></header>${amountSet(r.received,r.spent,r.remain)}${progress(r.percent)}<div class="activity-list"><div class="activity-title"><span>กิจกรรมย่อย</span><b>${r.activities.length} กิจกรรม</b></div></div></section>`),list=card.querySelector('.activity-list');
       if(!r.activities.length)list.appendChild(U.el('<div class="activity-empty">ยังไม่มีกิจกรรมย่อย</div>'));
       r.activities.forEach(a=>list.appendChild(U.el(`<div class="activity-row"><div class="activity-head"><strong>${U.esc(a.name)}</strong><span>${a.percent.toFixed(2)}%</span></div>${amountSet(a.budget,a.spent,a.remain)}${progress(a.percent,true)}</div>`)));
+      const summaryButton=U.el('<button class="btn ghost" type="button">ใบสรุปผลโครงการ</button>');
+      summaryButton.onclick=()=>openSummary(r.p.id);
+      card.appendChild(summaryButton);
       grid.appendChild(card);
     });
     wrap.appendChild(grid);return wrap;
+  }
+  const indicatorLabels=['ตัวชี้วัด','เป้าหมาย','ผลจริง'];
+  const budgetLabels=['งบประมาณที่ได้รับ (บาท)','ใช้จ่ายจริง (บาท)','คงเหลือ (บาท)','ร้อยละการใช้จ่าย'];
+  const budgetValues=r=>[r.received,r.spent,r.remain,Number(r.percent.toFixed(2))];
+
+  function summaryNote(note, summary) {
+    const raw=String(note||'');
+    let data=emptyMeta(raw);
+    if(raw.startsWith(PREFIX)){
+      try { data={...data,...JSON.parse(raw.slice(PREFIX.length))}; } catch {}
+    }
+    if(summary) return encode({...data,summary});
+    return data.summary||{};
+  }
+
+  function openSummary(id) {
+    const initial=rows().find(r=>r.p.id===id);
+    if(!initial)return;
+    const year=Store.getFY(),school=Store.data().school||{};
+    const saved=summaryNote(initial.p.note);
+    const dialog=U.el('<dialog class="card" style="width:min(860px,94vw);max-height:90vh;overflow:auto"></dialog>');
+    dialog.innerHTML='<form><h2>ใบสรุปผลการดำเนินงานโครงการ</h2>'
+      +'<p>'+U.esc(initial.p.name)+' · ปีงบประมาณ '+year+'</p>'
+      +'<div data-budget></div><fieldset><legend>ตัวชี้วัดและผลจริง</legend><div data-indicators></div>'
+      +'<button class="btn ghost" type="button" data-add>เพิ่มตัวชี้วัด</button></fieldset>'
+      +'<p><label>ปัญหาและอุปสรรค<br><textarea name="problems" rows="3" style="width:100%"></textarea></label></p>'
+      +'<p><label>ข้อเสนอแนะ<br><textarea name="recommendations" rows="3" style="width:100%"></textarea></label></p>'
+      +'<div class="toolbar"><button class="btn primary" type="submit">บันทึก</button>'
+      +'<button class="btn print" type="button" data-pdf>PDF / พิมพ์</button>'
+      +'<button class="btn excel" type="button" data-excel>Excel</button>'
+      +'<button class="btn ghost" type="button" data-close>ปิด</button></div></form>';
+    const form=dialog.querySelector('form'),list=dialog.querySelector('[data-indicators]');
+    const problems=form.elements.namedItem('problems'),recommendations=form.elements.namedItem('recommendations');
+    problems.value=saved.problems||'';
+    recommendations.value=saved.recommendations||'';
+    dialog.querySelector('[data-budget]').innerHTML=amountSet(initial.received,initial.spent,initial.remain);
+    function addIndicator(values=[]) {
+      const row=U.el('<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px"></div>');
+      indicatorLabels.forEach((text,i)=>{
+        const field=U.el('<label style="flex:1 1 140px">'+text+'<br><textarea rows="2" style="width:100%"></textarea></label>');
+        field.querySelector('textarea').value=values[i]||'';
+        row.appendChild(field);
+      });
+      const remove=U.el('<button class="btn ghost" type="button">ลบตัวชี้วัด</button>');
+      remove.onclick=()=>row.remove();
+      row.appendChild(remove);
+      list.appendChild(row);
+    }
+    (Array.isArray(saved.indicators)&&saved.indicators.length?saved.indicators:[[]]).forEach(addIndicator);
+    dialog.querySelector('[data-add]').onclick=()=>addIndicator();
+    const read=()=>({
+      indicators:Array.from(list.children,row=>Array.from(row.querySelectorAll('textarea'),field=>field.value.trim())).filter(row=>row.some(Boolean)),
+      problems:problems.value.trim(),
+      recommendations:recommendations.value.trim()
+    });
+    const selected=()=>Store.getFY()===year?rows().find(r=>r.p.id===id):null;
+    form.onsubmit=async event=>{
+      event.preventDefault();
+      const r=selected();
+      if(!r){U.toast('ไม่พบโครงการในปีงบประมาณที่เลือก','err');return;}
+      const button=form.querySelector('[type="submit"]');
+      button.disabled=true;
+      try{
+        const updated=await Store.update('projects',id,{note:summaryNote(r.p.note,read())});
+        r.p.note=updated.note;
+        U.toast('บันทึกใบสรุปผลโครงการแล้ว');
+      }catch(e){U.toast('บันทึกไม่สำเร็จ: '+e.message,'err');}
+      finally{button.disabled=false;}
+    };
+    function report() {
+      const r=selected();
+      if(!r){U.toast('ไม่พบโครงการในปีงบประมาณที่เลือก','err');return null;}
+      return {project:r.p.name,school:school.name||'',year,budget:budgetValues(r),...read()};
+    }
+    dialog.querySelector('[data-pdf]').onclick=()=>{const data=report();if(data)printSummary(data);};
+    dialog.querySelector('[data-excel]').onclick=()=>{const data=report();if(data)exportSummary(data);};
+    dialog.querySelector('[data-close]').onclick=()=>dialog.close();
+    dialog.onclose=()=>dialog.remove();
+    document.body.appendChild(dialog);
+    dialog.showModal();
+  }
+
+  function printSummary(data) {
+    const page=window.open('','_blank','popup');
+    if(!page){U.toast('อนุญาตให้เปิดหน้าต่างสำหรับพิมพ์ PDF','err');return;}
+    page.opener=null;
+    const esc=U.esc;
+    const budgetRows=budgetLabels.map((label,i)=>'<tr><th scope="row">'+label+'</th><td class="number">'+money(data.budget[i])+'</td></tr>').join('');
+    const indicators=data.indicators.length?data.indicators:[['—','—','—']];
+    const indicatorRows=indicators.map(row=>'<tr>'+row.map(value=>'<td>'+esc(value||'—')+'</td>').join('')+'</tr>').join('');
+    page.document.write('<!doctype html><html lang="th"><meta charset="utf-8"><title>ใบสรุปผลโครงการ</title>'
+      +'<style>@page{size:A4 portrait;margin:15mm}body{font:12pt "TH Sarabun New","Leelawadee UI",Tahoma,sans-serif;color:#111}'
+      +'h1{text-align:center;font-size:18pt}h2{font-size:14pt;break-after:avoid}table{width:100%;border-collapse:collapse;table-layout:fixed}'
+      +'thead{display:table-header-group}tr{break-inside:avoid}th,td{border:1px solid #555;padding:6px;text-align:left;vertical-align:top;overflow-wrap:anywhere;white-space:pre-wrap}'
+      +'p{white-space:pre-wrap;overflow-wrap:anywhere}.number{text-align:right}button{float:right}@media print{button{display:none}}</style>'
+      +'<button type="button" onclick="window.print()">พิมพ์ / บันทึก PDF</button><h1>ใบสรุปผลการดำเนินงานโครงการ</h1>'
+      +'<p>โรงเรียน '+esc(data.school||'—')+'<br>ปีงบประมาณ '+data.year+'<br>โครงการ '+esc(data.project)+'</p>'
+      +'<h2>สรุปงบประมาณ</h2><table><tbody>'+budgetRows+'</tbody></table>'
+      +'<h2>ผลการดำเนินงานตามตัวชี้วัด</h2><table><thead><tr>'+indicatorLabels.map(label=>'<th scope="col">'+label+'</th>').join('')
+      +'</tr></thead><tbody>'+indicatorRows+'</tbody></table><h2>ปัญหาและอุปสรรค</h2><p>'+esc(data.problems||'—')
+      +'</p><h2>ข้อเสนอแนะ</h2><p>'+esc(data.recommendations||'—')+'</p></html>');
+    page.document.close();
+  }
+
+  function exportSummary(data) {
+    const rows=[
+      ['ใบสรุปผลการดำเนินงานโครงการ'],['โรงเรียน',data.school],['ปีงบประมาณ',data.year],['โครงการ',data.project],[],
+      ...budgetLabels.map((label,i)=>[label,data.budget[i]]),[],
+      indicatorLabels,...data.indicators,[],
+      ['ปัญหาและอุปสรรค',data.problems],['ข้อเสนอแนะ',data.recommendations]
+    ];
+    Exporter.download('ใบสรุปผลโครงการ.xlsx','สรุปผลโครงการ',rows,{cols:[40,42,42],numCols:[1],merges:['A1:C1']});
   }
   function printSheet(rs,s){const t=totals(rs),sheet=U.el(`<div class="print-only sheet project-report"><style>@media print{@page{size:A4 landscape;margin:7mm}.project-report{width:100%;font-size:8px}.project-report table.reg{font-size:7px}.project-report table.reg th,.project-report table.reg td{padding:2px 3px}}</style><div class="doc-head"><div class="fy">ปีงบประมาณ ${Store.getFY()}</div><img class="doc-logo" src="assets/logo.png" alt=""><div class="t1">รายงานงบโครงการ</div><div class="t2">${U.esc(s.name||'')} ${U.esc(s.district||'')} จังหวัด${U.esc(s.province||'')}</div></div></div>`),table=U.el(`<table class="reg"><thead><tr>${headers().map(h=>`<th>${h.replace('จำนวนที่ใช้ในรอบที่','ใช้รอบ').replace('จัดสรรรอบที่','จัดสรร')}</th>`).join('')}</tr></thead><tbody></tbody></table>`),b=table.querySelector('tbody');rs.forEach(r=>b.appendChild(U.el(`<tr>${values(r).map((v,i)=>`<td class="${i===0?'c':i>2?'num':''}">${i===1||i===2?U.esc(v):i>2?money(v):v}</td>`).join('')}</tr>`)));b.appendChild(U.el(`<tr class="sum"><td colspan="3" class="c">รวมทั้งสิ้น</td><td class="num">${money(t.received)}</td><td colspan="6"></td><td class="num">${money(t.spent)}</td><td colspan="4"></td><td class="num">${money(t.remain)}</td><td class="num">${t.percent.toFixed(2)}</td></tr>`));sheet.appendChild(table);if(window.TxnEditor?.signRow)sheet.appendChild(window.TxnEditor.signRow(s));return sheet;}
   const csvCell=v=>{const s=String(v==null?'':v);return/[",\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;};
   function download(name,data){const blob=new Blob([String.fromCharCode(0xFEFF)+data.map(r=>r.map(csvCell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);}
   function template(){download('แม่แบบรายงานงบโครงการ.csv',[headers(),[1,'โครงการตัวอย่าง','กิจกรรมตัวอย่าง',100000,20000,20000,20000,20000,10000,10000,45000,10000,12000,13000,10000,55000,45]]);U.toast('ดาวน์โหลดไฟล์ตัวอย่างแล้ว');}
-  async function importCSV(file){if(!window.XLSX){U.toast('ยังโหลดตัวอ่านไฟล์ไม่สำเร็จ','err');return;}let a;try{const buf=await file.arrayBuffer(),wb=XLSX.read(new Uint8Array(buf),{type:'array'});a=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,blankrows:false,defval:''});}catch(e){U.toast('อ่านไฟล์ไม่สำเร็จ: '+(e.message||e),'err');return;}if(!a||a.length<2){U.toast('ไฟล์ว่าง','err');return;}const hs=a[0].map(h=>String(h||'').toLowerCase().trim()),idx={};COLS.forEach(c=>idx[c[0]]=hs.findIndex(h=>c[2].some(m=>h.includes(m.toLowerCase()))));if(idx.project<0){U.toast('ไม่พบคอลัมน์ “ชื่อโครงการ”','err');return;}const get=(r,k)=>idx[k]>=0?r[idx[k]]:'',items=a.slice(1).map(r=>{const name=String(get(r,'project')||'').trim();if(!name)return null;const sr=Array.from({length:4},(_,i)=>num(get(r,`s${i+1}`))),sv=get(r,'spent');return{name,budget:num(get(r,'received')),activity:String(get(r,'activity')||'').trim(),allocations:Array.from({length:6},(_,i)=>num(get(r,`a${i+1}`))),spentRounds:sr,spent:sv===''?sr.reduce((x,y)=>x+y,0):num(sv)};}).filter(Boolean);if(!items.length){U.toast('ไม่พบข้อมูลโครงการ','err');return;}App.confirmDialog(`พบ ${items.length} รายการ — ยืนยันนำเข้า? รายการเดิมที่ชื่อโครงการและกิจกรรมตรงกันจะถูกอัปเดต`,async()=>{try{const fy=Store.getFY(),existing=Store.projectsFY(),used=new Set();let added=0,updated=0;for(const x of items){const found=existing.find(p=>!used.has(p.id)&&(p.name||'').trim()===x.name&&meta(p.note).activity===x.activity),m={activity:x.activity,allocations:x.allocations,spentRounds:x.spentRounds,importedSpent:x.spent,note:found?meta(found.note).note:''};if(found){used.add(found.id);await Store.update('projects',found.id,{budget:x.budget,budget_adjust:0,note:encode(m)});updated++;}else{await Store.insert('projects',{name:x.name,budget:x.budget,budget_adjust:0,note:encode(m),fiscal_year:fy,sort:(existing.length+added+1)*10,active:true});added++;}}U.toast(`นำเข้าแล้ว: เพิ่ม ${added} / อัปเดต ${updated}`);await Store.loadAll();App.go('report-projects');}catch(e){U.toast('นำเข้าไม่สำเร็จ: '+(e.message||e),'err');}},{danger:false,yes:'นำเข้า'});}
+  async function importCSV(file){if(!window.XLSX){U.toast('ยังโหลดตัวอ่านไฟล์ไม่สำเร็จ','err');return;}let a;try{const buf=await file.arrayBuffer(),wb=XLSX.read(new Uint8Array(buf),{type:'array'});a=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,blankrows:false,defval:''});}catch(e){U.toast('อ่านไฟล์ไม่สำเร็จ: '+(e.message||e),'err');return;}if(!a||a.length<2){U.toast('ไฟล์ว่าง','err');return;}const hs=a[0].map(h=>String(h||'').toLowerCase().trim()),idx={};COLS.forEach(c=>idx[c[0]]=hs.findIndex(h=>c[2].some(m=>h.includes(m.toLowerCase()))));if(idx.project<0){U.toast('ไม่พบคอลัมน์ “ชื่อโครงการ”','err');return;}const get=(r,k)=>idx[k]>=0?r[idx[k]]:'',items=a.slice(1).map(r=>{const name=String(get(r,'project')||'').trim();if(!name)return null;const sr=Array.from({length:4},(_,i)=>num(get(r,`s${i+1}`))),sv=get(r,'spent');return{name,budget:num(get(r,'received')),activity:String(get(r,'activity')||'').trim(),allocations:Array.from({length:6},(_,i)=>num(get(r,`a${i+1}`))),spentRounds:sr,spent:sv===''?sr.reduce((x,y)=>x+y,0):num(sv)};}).filter(Boolean);if(!items.length){U.toast('ไม่พบข้อมูลโครงการ','err');return;}App.confirmDialog(`พบ ${items.length} รายการ — ยืนยันนำเข้า? รายการเดิมที่ชื่อโครงการและกิจกรรมตรงกันจะถูกอัปเดต`,async()=>{try{const fy=Store.getFY(),existing=Store.projectsFY(),used=new Set();let added=0,updated=0;for(const x of items){const found=existing.find(p=>!used.has(p.id)&&(p.name||'').trim()===x.name&&meta(p.note).activity===x.activity),m={activity:x.activity,allocations:x.allocations,spentRounds:x.spentRounds,importedSpent:x.spent,note:found?meta(found.note).note:'',summary:found?summaryNote(found.note):undefined};if(found){used.add(found.id);await Store.update('projects',found.id,{budget:x.budget,budget_adjust:0,note:encode(m)});updated++;}else{await Store.insert('projects',{name:x.name,budget:x.budget,budget_adjust:0,note:encode(m),fiscal_year:fy,sort:(existing.length+added+1)*10,active:true});added++;}}U.toast(`นำเข้าแล้ว: เพิ่ม ${added} / อัปเดต ${updated}`);await Store.loadAll();App.go('report-projects');}catch(e){U.toast('นำเข้าไม่สำเร็จ: '+(e.message||e),'err');}},{danger:false,yes:'นำเข้า'});}
   function excel(rs,s){const data=[[`รายงานงบโครงการ ${s.name||''} ปีงบประมาณ ${Store.getFY()}`],[],headers(),...rs.map(values)];Exporter.download('รายงานงบโครงการ.xlsx','งบโครงการ',data,{cols:[5,30,28,...Array(14).fill(15)],numCols:Array.from({length:14},(_,i)=>i+3),merges:['A1:Q1']});}
   App.register('report-projects',{title:'รายงานงบโครงการ',subtitle:'ดูจำนวนเงินและเปอร์เซ็นต์การใช้จ่ายของแต่ละโครงการและกิจกรรมย่อย',render});
 })();

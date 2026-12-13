@@ -34,7 +34,9 @@ window.App = (function () {
 
   const NAV = [
     { group: 'ภาพรวม' },
-    { key: 'dashboard', icon: '🏠', label: 'แดชบอร์ด' },
+    { key: 'dashboard', icon: '🏠', label: 'ภาพรวมการเงิน' },
+    { key: 'print-center', icon: '🖨️', label: 'พิมพ์และส่งออก' },
+    { key: 'assessment-2544', icon: '📋', label: 'แบบประเมิน 2544' },
     { group: 'บันทึกประจำวัน' },
     { key: 'daily', icon: '✍️', label: 'บันทึกรับ–จ่าย (หน้า 1)' },
     { group: 'ทะเบียนคุม' },
@@ -372,7 +374,7 @@ window.App = (function () {
     return Array.from(set).sort().reverse();
   }
 
-  return { register, boot, go, reload, openModal, closeModal, confirmDialog, formModal, monthOptions, pages };
+  return { register, boot, go, reload, openModal, closeModal, confirmDialog, formModal, monthOptions, enhanceThaiDateInputs, pages };
 })();
 
 document.addEventListener('DOMContentLoaded', () => {

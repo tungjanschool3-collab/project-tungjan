@@ -289,6 +289,11 @@
   }
 
   function editProject(p) {
+    const prefix = '[PROJECT_REPORT]';
+    let reportNote;
+    if (p?.note?.startsWith(prefix)) {
+      try { reportNote = JSON.parse(p.note.slice(prefix.length)); } catch {}
+    }
     App.formModal({
       width: '620px',
       title: p ? 'แก้ไขโครงการ' : 'เพิ่มโครงการ',
@@ -298,9 +303,12 @@
         { name: 'budget_adjust', label: 'เพิ่ม/ปรับงบ (กรณีเกินหรือเหลือ, ใส่ − ได้)', type: 'number', step: '0.01', hint: 'บวกเพิ่มเมื่อได้เงินเพิ่ม, ใส่เลขติดลบเมื่อถูกหักคืน' },
         { name: 'note', label: 'หมายเหตุ', type: 'textarea', col: 1 },
       ],
-      values: p || { budget: 0, budget_adjust: 0 },
+      values: p ? { ...p, note: reportNote ? reportNote.note : p.note } : { budget: 0, budget_adjust: 0 },
       onSubmit: async (v) => {
-        if (p) { await Store.update('projects', p.id, v); }
+        if (p) {
+          if (reportNote) v.note = prefix + JSON.stringify({ ...reportNote, note: v.note });
+          await Store.update('projects', p.id, v);
+        }
         else { v.sort = (Store.projectsFY().length + 1) * 10; v.active = true; v.fiscal_year = Store.getFY(); await Store.insert('projects', v); }
         U.toast('บันทึกโครงการแล้ว'); await refresh();
       },

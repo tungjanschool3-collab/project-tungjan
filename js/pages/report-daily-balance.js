@@ -50,6 +50,7 @@
 
   function rowsAt(date) {
     const D = Store.data();
+    const transactions = Store.txnsFY();
     return D.accounts.filter(a => a.active !== false).map(a => {
       const openingFY = a.opening_date ? Store.fyOfDate(a.opening_date) : Store.START_FY;
       const useOpening = openingFY === Store.getFY() && (!a.opening_date || a.opening_date <= date);
@@ -58,12 +59,16 @@
         bank: useOpening ? Number(a.opening_bank || 0) : 0,
         gov: useOpening ? Number(a.opening_govdeposit || 0) : 0,
       };
-      Store.txnsFY().filter(t => t.account_id === a.id && t.txn_date <= date &&
+      let received = 0, spent = 0;
+      transactions.filter(t => t.account_id === a.id && t.txn_date <= date &&
         (!a.opening_date || t.txn_date >= a.opening_date)).forEach(t => {
         const key = t.bal_type === 'cash' ? 'cash' : t.bal_type === 'govdeposit' ? 'gov' : 'bank';
-        bal[key] += Number(t.amount_in || 0) - Number(t.amount_out || 0);
+        const incoming = Number(t.amount_in || 0), outgoing = Number(t.amount_out || 0);
+        received += incoming;
+        spent += outgoing;
+        bal[key] += incoming - outgoing;
       });
-      return { account: a, ...bal, total: bal.cash + bal.bank + bal.gov };
+      return { account: a, ...bal, received, spent, total: bal.cash + bal.bank + bal.gov };
     }).sort((a, b) => Number(a.account.sort || 0) - Number(b.account.sort || 0));
   }
 
@@ -267,12 +272,24 @@
     toolbar.querySelector('#refreshBalance').onclick = async () => { await App.reload(true); rebuild(); U.toast('ซิงค์และคำนวณยอดใหม่แล้ว'); };
     toolbar.querySelector('#printBalance').onclick = () => window.print();
     toolbar.querySelector('#pdfBalance').onclick = () => downloadPdf(card.querySelector('#dailyBalanceDocument'));
+    const excel = U.el('<button class="btn excel" type="button">Excel</button>');
+    excel.onclick = () => {
+      const rows = groupedRows(rowsAt(reportDate)), grand = totals(rows);
+      const columns = r => [r.cash, r.bank, r.gov, r.total];
+      Exporter.download('รายงานเงินคงเหลือ-'+reportDate+'.xlsx','เงินคงเหลือประจำวัน',[
+        ['รายงานเงินคงเหลือประจำวัน',Store.data().school?.name||''],
+        ['ปีงบประมาณ',Store.getFY()],['วันที่รายงาน',reportDate],
+        ['ประเภท','เงินสด','เงินฝากธนาคาร','เงินฝากส่วนราชการผู้เบิก','รวม'],
+        ...rows.map(r=>[r.name,...columns(r)]),['รวมทั้งสิ้น',...columns(grand)],['หมายเหตุ',reportNote]
+      ],{cols:[42,16,20,26,16],numCols:[1,2,3,4]});
+    };
+    toolbar.appendChild(excel);
     c.append(toolbar, card, mapping); rebuild();
   }
 
   App.register('report-daily-balance', {
     title: 'รายงานเงินคงเหลือประจำวัน',
     subtitle: 'ซิงค์ยอดจากทุกบัญชี คำนวณถึงวันที่เลือก และดาวน์โหลดเป็น PDF A4',
-    render,
+    render, rowsAt,
   });
 })();

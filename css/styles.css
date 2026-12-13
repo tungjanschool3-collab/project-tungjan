@@ -404,7 +404,13 @@ table.reg tr.sum td{font-weight:700;background:#fafafa}
   .offbudget-sheet .doc-head .t1,.offbudget-sheet .doc-head .t2{font-size:16px}
   .daily-print-sheet .daily-print-table{font-size:16pt}
   .daily-print-sheet .daily-print-table th:nth-child(3),.daily-print-sheet .daily-print-table td:nth-child(3){font-size:14px}
-  .daily-balance-page{page:dailyPortrait;width:190mm;max-width:190mm;padding:0!important}
+  body:has(.daily-balance-card,.assessment-2544){page:dailyPortrait}
+  .daily-balance-page{width:190mm;max-width:190mm;padding:0!important}
+  .assessment-2544 table.reg{font-size:11pt}
+  .assessment-2544 table.reg td,.assessment-2544 table.reg th{font-size:inherit;white-space:normal}
+  .assessment-2544 thead{display:table-header-group}
+  .assessment-2544 h3{break-after:avoid}
+  .assessment-2544 tr,.assessment-signatures{break-inside:avoid}
   .daily-balance-page .report-org,.daily-balance-page .report-title,.daily-balance-page .report-date{font-size:18px}
   .daily-balance-page .report-fy{font-size:15px}
   .daily-balance-table{font-size:15px}
