@@ -42,7 +42,7 @@ window.App = (function () {
     { group: 'ทะเบียนคุม' },
     { key: 'reg-subsidy', icon: '💵', label: 'รับเงินอุดหนุน (รายงวด)' },
     { key: 'reg-receipts', icon: '🧾', label: 'ใบเสร็จรับเงิน' },
-    { key: 'reg-vouchers', icon: '📘', label: 'บค./บจ./บย./บร.' },
+    { key: 'reg-vouchers', icon: '📘', label: 'บค / บร / บจ / บย' },
     { key: 'reg-orders', icon: '📗', label: 'ใบสั่งซื้อ/สั่งจ้าง/ไปราชการ' },
     { key: 'reg-offbudget', icon: '📙', label: 'เงินนอกงบประมาณ' },
     { key: 'reg-utility', icon: '💡', label: 'ค่าน้ำ-ไฟ-โทรศัพท์' },

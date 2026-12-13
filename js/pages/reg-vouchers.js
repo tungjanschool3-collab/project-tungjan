@@ -1,120 +1,134 @@
-// ============================================================
-//  ทะเบียนคุม บค./บจ./บย./บร.
-// ============================================================
+// The screen, print preview and workbook share the same sorted rows and satang totals.
 (function () {
-  let filterMonth = '';
+  const kinds = ['บค', 'บร', 'บจ', 'บย'];
+  const headers = ['วัน เดือน ปี', 'ประเภท', 'เลขที่', 'รายการ / โครงการ / กิจกรรม', 'จำนวนเงิน (บาท)', 'บัญชี', 'หมายเหตุ'];
+  const typeOf = t => String(t.doc_type || '').trim().replace(/[. ]+$/, '');
+  const numberOf = t => Number(t.doc_no) > 0 ? Number(t.doc_no) : Infinity;
+  const period = m => m ? U.thaiMonthYear(m) : 'ทั้งปีงบประมาณ';
+  let month = '', selected = '';
 
-  function rowsOf(m) {
-    return Store.txnsFY()
-      .filter(t => t.doc_type && (!m || U.ymOf(t.txn_date) === m))
-      .sort((a, b) => (a.doc_no || 0) - (b.doc_no || 0) || (a.txn_date < b.txn_date ? -1 : 1));
-  }
-  const amountOf = t => Number(t.amount_in || 0) > 0 ? Number(t.amount_in) : Number(t.amount_out || 0);
-  function activityOf(t) {
-    const lines = String(t.notes || '').split(/\r?\n/);
-    return lines.find(line => line.startsWith('[กิจกรรม] '))?.slice('[กิจกรรม] '.length) || '';
-  }
-  function plainNoteOf(t) {
-    return String(t.notes || '').split(/\r?\n/).filter(line => !line.startsWith('[กิจกรรม] ')).join('\n').trim();
-  }
-
-  function render(c) {
-    const months = App.monthOptions();
-    if (!filterMonth) filterMonth = months[0] || U.ymOf(U.todayISO());
-    const s = Store.data().school || {};
-
-    const tools = U.el(`<div class="toolbar no-print">
-      <div class="field"><label>เดือน</label><select id="mSel"></select></div>
-      <div class="spacer"></div>
-      <button class="btn print" id="printBtn">🖨️ พิมพ์ A4</button>
-      <button class="btn excel" id="xlsBtn">⬇️ Excel เดือนนี้</button>
-      <button class="btn excel" id="xlsAllBtn">⬇️ Excel ทั้งปี (แยกชีตรายเดือน)</button>
-    </div>`);
-    const mSel = tools.querySelector('#mSel');
-    months.forEach(m => mSel.appendChild(U.el(`<option value="${m}" ${m === filterMonth ? 'selected' : ''}>${U.thaiMonthYear(m)}</option>`)));
-    mSel.onchange = () => { filterMonth = mSel.value; App.go('reg-vouchers'); };
-    tools.querySelector('#printBtn').onclick = () => window.print();
-    tools.querySelector('#xlsBtn').onclick = () => exportMonth(filterMonth);
-    tools.querySelector('#xlsAllBtn').onclick = exportAll;
-    c.appendChild(tools);
-
-    c.appendChild(buildSheet(rowsOf(filterMonth), filterMonth, s));
-  }
-
-  function buildSheet(rows, m, s) {
-    const wrap = U.el('<div class="card"><div class="sheet voucher-sheet"></div></div>');
-    const sheet = wrap.querySelector('.sheet');
-    const fy = String((Store.getFY())).slice(-2);
-    sheet.appendChild(U.el(`<div class="doc-head">
-      <div class="fy">ปีงบประมาณ ${Store.getFY()}</div><img class="doc-logo" src="assets/logo.png" alt="">
-      <div class="t1">ทะเบียนคุม บค./บจ./บย./บร.</div>
-      <div class="t2">${U.esc(s.name || '')} ${U.esc(s.district || '')} จังหวัด${U.esc(s.province || '')}</div>
-    </div>`));
-    const table = U.el(`<table class="reg voucher-reg"><colgroup>
-      <col style="width:9%"><col style="width:8%"><col style="width:6%"><col style="width:45%">
-      <col style="width:11%"><col style="width:13%"><col style="width:8%">
-      </colgroup><thead>
-      <tr><th rowspan="2" class="voucher-date">วัน เดือน ปี</th><th colspan="2">เลขที่เอกสาร</th>
-      <th rowspan="2">รายการ/โครงการ/กิจกรรม</th><th rowspan="2">จำนวนเงิน</th>
-      <th rowspan="2" class="voucher-account">บัญชี</th><th rowspan="2">หมายเหตุ</th></tr>
-      <tr><th class="voucher-doc-type">บค./บจ./<br>บย./บร.</th><th>${fy}</th></tr>
-      </thead><tbody></tbody></table>`);
-    const tb = table.querySelector('tbody');
-    let last = null, total = 0;
-    rows.forEach(t => {
-      const acc = Store.accountById(t.account_id);
-      const showDate = t.txn_date !== last; last = t.txn_date;
-      const amt = amountOf(t); total += amt;
-      tb.appendChild(U.el(`<tr>
-        <td class="c voucher-date">${showDate ? U.esc(U.thaiDate(t.txn_date)) : ''}</td>
-        <td class="c">${U.esc(t.doc_type || '')}</td>
-        <td class="c">${t.doc_no ?? ''}</td>
-        <td class="item-project-activity">${U.esc(U.itemProjectActivityText(t))}</td>
-        <td class="num">${U.money0(amt)}</td>
-        <td class="c voucher-account">${acc ? U.esc(acc.name) : ''}</td>
-        <td class="voucher-note">${U.esc(plainNoteOf(t))}</td></tr>`));
+  function groupsFor(txns, m, type) {
+    const groups = new Map();
+    for (const t of txns) {
+      const kind = typeOf(t);
+      if (!kind || (type && kind !== type) || (m && U.ymOf(t.txn_date) !== m)) continue;
+      if (!groups.has(kind)) groups.set(kind, []);
+      groups.get(kind).push(t);
+    }
+    const order = [...new Set([...kinds, ...groups.keys()])];
+    return order.filter(kind => groups.has(kind)).map(kind => {
+      const tx = groups.get(kind);
+      tx.sort((a,b) => numberOf(a) - numberOf(b) || a.txn_date.localeCompare(b.txn_date)
+        || String(a.id).localeCompare(String(b.id)));
+      let total = 0;
+      const rows = tx.map(t => {
+        const cents = Math.round(100 * Number(Number(t.amount_in) > 0 ? t.amount_in : t.amount_out || 0));
+        total += cents;
+        const note = String(t.notes || '').split(/\r?\n/).filter(line => !line.startsWith('[กิจกรรม] ')).join('\n').trim();
+        return [U.thaiDate(t.txn_date), kind, t.doc_no ?? '', U.itemProjectActivityText(t),
+          cents / 100, Store.accountById(t.account_id)?.name || '', note];
+      });
+      return {kind, rows, amount: total / 100};
     });
-    if (!rows.length) tb.appendChild(U.el('<tr><td colspan="7" class="c" style="padding:20px;color:#999">— ไม่มีรายการในเดือนนี้ —</td></tr>'));
-    tb.appendChild(U.el(`<tr class="sum"><td colspan="4" class="c">รวมทั้งสิ้น</td><td class="num">${U.money(total)}</td><td colspan="2"></td></tr>`));
-    sheet.appendChild(table);
-    sheet.appendChild(window.TxnEditor.signRow(s));
+  }
+
+  function sheet({kind,rows,amount}, m, school) {
+    const wrap = U.el('<div class="card voucher-card"><div class="sheet voucher-sheet"></div></div>');
+    const body = wrap.firstElementChild;
+    const name = [school.name,school.district,school.province && 'จังหวัด'+school.province].filter(Boolean).join(' ');
+    body.append(U.el(`<div class="doc-head"><div class="fy">ปีงบประมาณ ${Store.getFY()}</div>
+      <img class="doc-logo" src="assets/logo.png" alt="">
+      <div class="t1">ทะเบียนคุม ${U.esc(kind)} · ${period(m)}</div>
+      <div class="t2">${U.esc(name)}</div></div>`));
+    const table = U.el(`<table class="reg voucher-reg">
+      <colgroup>${[10,6,6,35,13,13,17].map(w=>'<col style="width:'+w+'%">').join('')}</colgroup>
+      <thead><tr>${headers.map(h=>'<th>'+h+'</th>').join('')}</tr></thead><tbody></tbody></table>`);
+    const tb = table.tBodies[0];
+    const classes = ['c voucher-date','c','c','item-project-activity','num','c voucher-account','voucher-note'];
+    for (const row of rows) {
+      const tr = tb.insertRow();
+      row.forEach((v,i) => {
+        const cell = tr.insertCell();
+        cell.className = classes[i];
+        cell.textContent = i === 4 ? U.money(v) : v;
+      });
+    }
+    tb.append(U.el(`<tr class="sum"><td colspan="4" class="c">รวม ${U.esc(kind)} · ${rows.length} รายการ</td>
+      <td class="num">${U.money(amount)}</td><td colspan="2"></td></tr>`));
+    body.append(table, window.TxnEditor.signRow(school));
     return wrap;
   }
 
-  function aoaOf(rows, m, s) {
-    const fy = String((Store.getFY())).slice(-2);
+  function workbookSheet(group, m, school, name) {
+    const {kind,rows,amount} = group;
     const aoa = [
-      [`ทะเบียนคุม บค./บจ./บย./บร.  ${s.name || ''}  ปีงบประมาณ ${Store.getFY()}`],
-      [`ประจำเดือน ${U.thaiMonthYear(m)}`], [],
-      ['วัน เดือน ปี', 'บค./บจ./บย./บร.', fy, 'รายการ/โครงการ/กิจกรรม', 'จำนวนเงิน', 'บัญชี', 'หมายเหตุ'],
+      ['ทะเบียนคุม '+kind+' · '+period(m)+' · ปีงบประมาณ '+Store.getFY()],
+      [school.name || ''], headers, ...rows,
+      ['', '', '', 'รวม '+kind+' · '+rows.length+' รายการ', amount, '', '']
     ];
-    let last = null, total = 0;
-    rows.forEach(t => {
-      const acc = Store.accountById(t.account_id);
-      const showDate = t.txn_date !== last; last = t.txn_date;
-      const amt = amountOf(t); total += amt;
-      aoa.push([showDate ? U.thaiDate(t.txn_date) : '', t.doc_type || '', t.doc_no || '', U.itemProjectActivityText(t), amt, acc ? acc.name : '', plainNoteOf(t)]);
+    const ws = Exporter.sheetFromAOA(aoa, {cols:[15,9,8,49,19,20,24], numCols:[4],
+      merges:['A1:G1','A2:G2'], font:{name:'TH Sarabun New',sz:14}, wrapCols:[3,5,6]});
+    ws['!rows'] = aoa.map((r,i) => {
+      const height = Math.max(...[3,5,6].map((col,j) => String(r[col] || '').split('\n')
+        .reduce((sum,line)=>sum+Math.max(1,Math.ceil(line.length/[40,15,18][j])),0)));
+      return {hpt: Math.min(409, Math.max(26, height*20+6))};
     });
-    aoa.push(['', '', '', 'รวมทั้งสิ้น', total, '', '']);
-    return aoa;
+    Object.keys(ws).filter(k=>!k.startsWith('!')).forEach(k=>{
+      const {r,c} = XLSX.utils.decode_cell(k);
+      const cell = ws[k];
+      cell.s.font.bold = r < 3 || r === aoa.length-1;
+      cell.s.alignment = {vertical:'center',wrapText:true,
+        horizontal:r<3 || c<3 ? 'center' : c===4 ? 'right' : 'left'};
+    });
+    return {name,ws};
   }
 
-  function exportMonth(m) {
-    const s = Store.data().school || {};
-    Exporter.download(`ทะเบียนคุม_บคบจบยบร_${m}.xlsx`, U.thaiMonthYear(m), aoaOf(rowsOf(m), m, s),
-      { cols: [14, 12, 8, 68, 14, 18, 16], numCols: [4], merges: ['A1:G1', 'A2:G2'] });
+  function render(c) {
+    const txns = Store.txnsFY();
+    const school = Store.data().school || {};
+    const months = App.monthOptions();
+    if (!months.includes(month)) month = '';
+    const tools = U.el(`<div class="toolbar no-print">
+      <div class="field"><label for="vKind">ประเภทเอกสาร</label><select id="vKind"></select></div>
+      <div class="field"><label for="mSel">ช่วงเวลา</label><select id="mSel"></select></div>
+      <div class="spacer"></div>
+      <button class="btn print" id="printBtn">PDF / พิมพ์ A4</button>
+      <button class="btn excel" id="xlsBtn">Excel ตามที่แสดง</button>
+      <button class="btn excel" id="xlsAllBtn">Excel ทั้งปี (แยกรายเดือน)</button>
+    </div>`);
+    const types = tools.querySelector('#vKind'), dates = tools.querySelector('#mSel');
+    types.add(new Option('ทุกประเภท',''));
+    for (const kind of new Set([...kinds,...txns.map(typeOf).filter(Boolean)])) types.add(new Option(kind,kind));
+    dates.add(new Option(period(''),''));
+    months.forEach(m=>dates.add(new Option(period(m),m)));
+    types.value = selected;
+    dates.value = month;
+    const report = U.el('<div class="voucher-list"></div>');
+    c.append(tools, report);
+    function refresh() {
+      selected = types.value;
+      month = dates.value;
+      const groups = groupsFor(txns,month,selected);
+      report.replaceChildren(...groups.map(g=>sheet(g,month,school)));
+      if (!groups.length) report.append(U.el('<div class="card">ไม่มีรายการตามตัวกรองที่เลือก</div>'));
+      const print = tools.querySelector('#printBtn'), excel = tools.querySelector('#xlsBtn');
+      print.disabled = excel.disabled = !groups.length;
+      print.onclick = () => window.print();
+      excel.onclick = () => Exporter.downloadSheetsA4(
+        'ทะเบียนคุม_'+(selected || 'ทุกประเภท')+'_'+(month || Store.getFY())+'.xlsx',
+        groups.map(g=>workbookSheet(g,month,school,g.kind)), {repeatRows:3});
+    }
+    types.onchange = dates.onchange = refresh;
+    tools.querySelector('#xlsAllBtn').onclick = () => {
+      const all = [...new Set(txns.filter(typeOf).map(t=>U.ymOf(t.txn_date)))].sort();
+      const sheets = all.flatMap(m=>groupsFor(txns,m,selected).map(g=>workbookSheet(g,m,school,g.kind+' '+m)));
+      if (!sheets.length) return U.toast('ยังไม่มีข้อมูล','err');
+      Exporter.downloadSheetsA4('ทะเบียนคุม_'+(selected || 'ทุกประเภท')+'_'+Store.getFY()+'_รายเดือน.xlsx',sheets,{repeatRows:3});
+    };
+    refresh();
   }
-  function exportAll() {
-    const s = Store.data().school || {};
-    const months = Array.from(new Set(Store.txnsFY().filter(t => t.doc_type).map(t => U.ymOf(t.txn_date)))).sort();
-    if (!months.length) { U.toast('ยังไม่มีข้อมูล', 'err'); return; }
-    Exporter.downloadMulti(`ทะเบียนคุม_บคบจบยบร_ทั้งปี.xlsx`,
-      months.map(m => ({ name: U.thaiMonthYear(m), aoa: aoaOf(rowsOf(m), m, s), opts: { cols: [14, 12, 8, 68, 14, 18, 16], numCols: [4], merges: ['A1:G1', 'A2:G2'] } })));
-  }
-
   App.register('reg-vouchers', {
-    title: 'ทะเบียนคุม บค./บจ./บย./บร.',
-    subtitle: 'สร้างอัตโนมัติจากรายการที่มีเลขที่เอกสาร',
-    render,
+    title:'ทะเบียนคุม บค / บร / บจ / บย',
+    subtitle:'แยกประเภทและเรียงเลขเอกสารจากน้อยไปมาก', render
   });
 })();

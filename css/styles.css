@@ -450,3 +450,15 @@ table.reg tr.sum td{font-weight:700;background:#fafafa}
 @media print{
   table,table *{font-size:14pt!important}
 }
+
+.voucher-card .voucher-sheet,.voucher-card .voucher-reg,.voucher-card .sign-row{font-family:'TH Sarabun New',Sarabun,sans-serif}
+.voucher-card .voucher-reg .num{white-space:nowrap}
+.voucher-card .voucher-reg td,.voucher-card .voucher-reg th{vertical-align:middle;padding:3px 5px}
+@media print{
+  .voucher-card{page:voucherPortrait;overflow:visible}
+  .voucher-card + .voucher-card{break-before:page}
+  .voucher-card .voucher-reg td{line-height:1.18;padding:2px 4px}
+  .voucher-reg thead{display:table-header-group}
+  .voucher-reg tr,.voucher-card .sign-row{break-inside:avoid}
+  .voucher-reg tr.sum,.voucher-card .sign-row{break-before:avoid}
+}
