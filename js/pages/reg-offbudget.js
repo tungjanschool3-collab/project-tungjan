@@ -78,12 +78,89 @@
     return rows;
   }
 
+  // Only detail lines enter the annual totals. Account headers in the UI are subtotals.
+  function annualReport(rows, school) {
+    const fy = Store.getFY();
+    const title = 'ทะเบียนเงินนอกงบประมาณแยกตามบัญชีและโครงการ ปีงบประมาณ ' + fy;
+    const headers = ['บัญชี','โครงการ','กิจกรรม','ยกมา','งบใหม่ตามแผน','รวมตามแผน','รับจริง','จ่ายจริง'];
+    const lines = rows.map(r => [r.acc.name, r.project, r.activity,
+      r.carry, r.plan, r.plan == null ? null : r.plan+r.carry, r.income, r.paid]);
+    const sum = i => lines.reduce((s,r) => s + Math.round((r[i] || 0)*100),0)/100;
+    const total = ['รวมทุกบัญชี','','',sum(3),null,null,sum(6),sum(7)];
+    return {fy,title,school:school.name || '',headers,lines,total};
+  }
+
+  function annualExcel(report) {
+    if (!window.XLSX) return U.toast('ยังโหลดไลบรารี Excel ไม่สำเร็จ','err');
+    const {fy,title,school,headers,lines,total} = report;
+    const data = [[title],[school],headers,...lines,total];
+    const ws = Exporter.sheetFromAOA(data.map(row=>row.map(v=>v == null ? '—' : v)), {
+      cols:[26,44,36,16,17,17,16,16], merges:['A1:H1','A2:H2'],
+      font:{name:'TH Sarabun New',sz:14},numCols:[3,4,5,6,7]
+    });
+    const edge = {style:'thin',color:{rgb:'89969F'}};
+    ws['!rows'] = data.map((row,i) => {
+      const strong = i < 3 || i === data.length-1;
+      row.forEach((v,j) => {
+        const cell = ws[XLSX.utils.encode_cell({r:i,c:j})];
+        cell.s.font.bold = strong;
+        cell.s.alignment = {horizontal:i<3?'center':j<3?'left':'right',vertical:'center',wrapText:j<3 || i===2};
+        if (i>=2) cell.s.border = {top:edge,bottom:edge,left:edge,right:edge};
+        if (strong && i>=2) cell.s.fill = {patternType:'solid',fgColor:{rgb:'E0EBF1'}};
+      });
+      return {hpt:i<3 ? 30 : 23*Math.max(1,...[21,36,29].map((n,j)=>Math.ceil(String(row[j]).length/n)))};
+    });
+    Exporter.downloadA4('เงินนอกงบ_แยกบัญชีและโครงการ_'+fy+'.xlsx','รายปี '+fy,ws,{landscape:true,repeatRows:3});
+  }
+
+  async function annualPrint(report) {
+    if (document.getElementById('annualPrint')) return;
+    const {title,school,headers,lines,total} = report;
+    const row = values => '<tr>'+values.map((v,i)=>'<td>'+ (i<3 ? U.esc(v) : v==null?'—':U.money(v))+'</td>').join('')+'</tr>';
+    const paper = U.el(`<section id="annualPrint">
+      <style>
+        @media screen {#annualPrint{display:none}}
+        @media print {
+          @page annualFunds{size:A4 landscape;margin:10mm}
+          body > :not(#annualPrint){display:none!important}
+          #annualPrint{display:block!important;page:annualFunds;width:100%;color:black}
+          #annualPrint table{width:100%;table-layout:fixed;border-collapse:collapse;font:13pt/1.1 'TH Sarabun New',sans-serif}
+          #annualPrint thead{display:table-header-group}
+          #annualPrint tr{break-inside:avoid}
+          #annualPrint th,#annualPrint td{border:1px solid #444;padding:1mm;overflow-wrap:anywhere;text-align:left}
+          #annualPrint th{text-align:center}
+          #annualPrint .heading{border:0;font-size:16pt}
+          #annualPrint td:nth-child(n+4){text-align:right}
+          #annualPrint tbody tr:last-child{font-weight:bold}
+          #annualPrint tbody tr:nth-last-child(2){break-after:avoid}
+        }
+      </style>
+      <table><colgroup>${[15,24,18,8.5,9,8.5,8.5,8.5].map(w=>'<col style="width:'+w+'%">').join('')}</colgroup>
+      <thead><tr><th colspan="8" class="heading">${U.esc(title)}<br>${U.esc(school)}</th></tr>
+      <tr>${headers.map(h=>'<th>'+h+'</th>').join('')}</tr></thead>
+      <tbody>${lines.map(row).join('')}${row(total)}</tbody></table></section>`);
+    document.body.appendChild(paper);
+    const clear = () => paper.remove();
+    try {
+      await Promise.all([document.fonts.load('13pt "TH Sarabun New"'),document.fonts.load('bold 13pt "TH Sarabun New"')]);
+      window.addEventListener('afterprint',clear,{once:true});
+      window.print();
+    } catch (error) { clear(); U.toast('ไม่สามารถเปิดหน้าพิมพ์ได้','err'); }
+  }
+
   function annualCard(accounts, school) {
     const rows = annualRows(accounts, Store.txnsFY(), school.name, Store.getFY());
     const card = U.el(`<details class="card no-print" open><summary style="cursor:pointer"><b>เงินนอกงบประมาณตามบัญชีและโครงการ · ปี ${Store.getFY()}</b></summary>
       <div class="sub">ทุกบัญชีตลอดปี · เลือกชื่อบัญชีเพื่อดูทะเบียนรายเดือนด้านล่าง · งบตามแผนแยกจากยอดรับจริง</div>
       <div class="table-wrap"><table class="data"><thead><tr><th>บัญชี</th><th>โครงการ</th><th>กิจกรรม</th>
       <th>ยกมา</th><th>งบใหม่ตามแผน</th><th>รวมตามแผน</th><th>รับจริง</th><th>จ่ายจริง</th></tr></thead><tbody></tbody></table></div></details>`);
+    const report = annualReport(rows,school);
+    const actions = U.el(`<div class="toolbar"><button class="btn print" id="annualPdf">PDF / พิมพ์ A4 ทุกบัญชี</button>
+      <button class="btn excel" id="annualExcel">Excel ทุกบัญชีทั้งปี</button>
+      <strong>จ่ายรวมทั้งปี ${U.money(report.total[7])} บาท</strong></div>`);
+    actions.querySelector('#annualPdf').onclick = () => annualPrint(report);
+    actions.querySelector('#annualExcel').onclick = () => annualExcel(report);
+    card.querySelector('summary').after(actions);
     const body = card.querySelector('tbody');
     const cell = v => `<td class="num">${v == null ? '—' : U.money(v)}</td>`;
     for (const acc of accounts) {
