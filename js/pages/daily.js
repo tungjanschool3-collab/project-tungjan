@@ -131,7 +131,7 @@
     const D = Store.data();
     const isNew = !t;
     const v = Object.assign({
-      txn_date: Store.defaultDateForFY(), doc_type: 'บจ', doc_no: Store.nextDocNo(), description: '',
+      txn_date: Store.defaultDateForFY(), doc_type: 'บจ', doc_no: null, description: '',
       amount_in: 0, amount_out: 0, account_id: '', bal_type: 'bank', round_no: '',
       pay_debtor: 0, pay_voucher: 0, po_no: '', hire_no: '', memo_no: '', project: '',
       level: '', travel: false, clear_status: '', teacher_id: '', notes: '',
@@ -157,7 +157,7 @@
         <div class="grid c3">
           <div class="field"><label>วันที่ *</label><input id="f_date" type="date" value="${U.esc(v.txn_date)}"></div>
           <div class="field"><label>ประเภทเอกสาร</label><select id="f_doctype"></select></div>
-          <div class="field"><label>เลขที่เอกสาร</label><input id="f_docno" type="number" value="${v.doc_no ?? ''}"></div>
+          <div class="field"><label>เลขที่เอกสาร</label><input id="f_docno" type="number" min="1" step="1" value="${v.doc_no ?? ''}"></div>
         </div>
         <div class="grid c2" style="margin-top:10px">
           <div class="field" style="grid-column:span 2"><label>รายการ *</label><input id="f_desc" value="${U.esc(v.description)}"></div>
@@ -196,7 +196,23 @@
 
     // เติม select
     const sel = (id, opts, val) => { const s = body.querySelector(id); opts.forEach(o => s.appendChild(U.el(`<option value="${U.esc(o.value ?? o.v)}" ${String(o.value ?? o.v) === String(val) ? 'selected' : ''}>${U.esc(o.label ?? o.l)}</option>`))); return s; };
-    sel('#f_doctype', DOC_TYPES.map(d => ({ value: d.v, label: d.l })), v.doc_type);
+    const originalType = (v.doc_type || '').trim().replace(/[. ]+$/, '');
+    const options = DOC_TYPES.map(d => ({ value: d.v, label: d.l }));
+    if (!isNew) options.unshift({ value: '', label: '— ไม่มีเอกสาร —' });
+    const type = sel('#f_doctype', options, originalType);
+    const date = body.querySelector('#f_date');
+    const number = body.querySelector('#f_docno');
+    const sameSeries = () => !isNew && type.value === originalType &&
+      Store.fyOfDate(date.value) === Store.fyOfDate(t.txn_date);
+    let automatic;
+    function refreshNumber() {
+      automatic = !sameSeries();
+      number.disabled = !type.value;
+      number.value = (automatic ? Store.nextDocNo(type.value, date.value) : t.doc_no) ?? '';
+    }
+    type.onchange = date.onchange = refreshNumber;
+    number.oninput = () => { automatic = number.value === ''; };
+    refreshNumber();
     sel('#f_acc', accOpts, v.account_id);
     sel('#f_bal', BAL_TYPES.map(b => ({ value: b.v, label: b.l })), v.bal_type);
     sel('#f_clear', [{ value: '', label: '—' }, { value: 'cleared', label: 'เช็คล้างหนี้' }, { value: 'none', label: 'ไม่ทำ' }], v.clear_status || '');
@@ -224,7 +240,7 @@
       const activityName = g('#f_activity').value;
       const payload = {
         txn_date: g('#f_date').value, doc_type: g('#f_doctype').value || null,
-        doc_no: g('#f_docno').value === '' ? null : Number(g('#f_docno').value),
+        doc_no: automatic || !type.value || !number.value ? null : Number(number.value),
         description: g('#f_desc').value.trim(),
         account_id: g('#f_acc').value || null, bal_type: g('#f_bal').value,
         amount_in: Number(g('#f_in').value || 0), amount_out: Number(g('#f_out').value || 0),
@@ -239,17 +255,21 @@
       };
       if (!payload.txn_date) { U.toast('กรุณาเลือกวันที่', 'err'); return; }
       if (!payload.description) { U.toast('กรุณากรอกรายการ', 'err'); return; }
+      if (payload.doc_no != null && (!Number.isInteger(payload.doc_no) || payload.doc_no < 1)) {
+        U.toast('กรุณาระบุเลขเอกสารเป็นจำนวนเต็มตั้งแต่ 1', 'err'); return;
+      }
       save.disabled = true;
       if (saveNext) saveNext.disabled = true;
       (keepOpen && saveNext ? saveNext : save).textContent = 'กำลังบันทึก...';
       try {
-        if (isNew) await Store.insert('transactions', payload);
-        else await Store.update('transactions', t.id, payload);
+        const saved = isNew ? await Store.insert('transactions', payload)
+          : await Store.update('transactions', t.id, payload);
+        const notice = saved.doc_no ? 'บันทึกแล้ว ' + saved.doc_type + ' ' + saved.doc_no : 'บันทึกรายการแล้ว';
         if (keepOpen && isNew) {
           // โหลดข้อมูลล่าสุดทันที เพื่อให้ทะเบียน บค./บจ./บย./บร. ใบสั่งซื้อ/สั่งจ้าง และเงินนอกงบประมาณซิงค์กัน
           await Store.loadAll();
-          U.toast('บันทึกและซิงค์ทุกทะเบียนแล้ว — เพิ่มรายการถัดไปได้ทันที');
-          g('#f_docno').value = payload.doc_no == null ? '' : Number(payload.doc_no) + 1;
+          U.toast(notice);
+          refreshNumber();
           g('#f_desc').value = '';
           ['#f_in','#f_out','#f_paydebt','#f_payvou'].forEach(id => { g(id).value = 0; });
           ['#f_round','#f_po','#f_hire','#f_memo','#f_proj','#f_activity','#f_level','#f_notes'].forEach(id => { g(id).value = ''; });
@@ -260,10 +280,10 @@
           g('#f_desc').focus();
           return;
         }
-        U.toast('บันทึกรายการแล้ว'); App.closeModal();
+        U.toast(notice); App.closeModal();
         filterMonth = U.ymOf(payload.txn_date); await reload();
       } catch (e) {
-        console.error(e); U.toast('บันทึกไม่สำเร็จ: ' + (e.message || e), 'err');
+        console.error(e); U.toast(e.code === '23505' ? 'เลขเอกสารซ้ำในประเภทและปีงบนี้ กรุณาเลือกเลขใหม่' : 'บันทึกไม่สำเร็จ: ' + (e.message || e), 'err');
         save.disabled = false; save.textContent = '💾 บันทึกและเสร็จ';
         if (saveNext) { saveNext.disabled = false; saveNext.textContent = '＋ เพิ่มรายการ'; }
       }
@@ -352,7 +372,7 @@
 
   function downloadCSVTemplate() {
     downloadCSV('แม่แบบรายรับรายจ่าย.csv', [CSV_HEADERS, [
-      U.todayISO(), 'บจ', Store.nextDocNo(), 'ตัวอย่างรายการ', 1000, 0,
+      Store.defaultDateForFY(), 'บจ', Store.nextDocNo('บจ'), 'ตัวอย่างรายการ', 1000, 0,
       (Store.data().accounts[0] || {}).name || '', 'เงินฝากธนาคาร', '', 0, 1000,
       '', '', '', '', '', '', 'ไม่', '', '', ''
     ]]);
@@ -450,6 +470,9 @@
     D.teachers.forEach(x => teacherMap.set(norm(x.name), x));
     Store.projectsFY().forEach(x => projectMap.set(norm(x.name), x));
     const existing = new Set(D.transactions.map(transactionKey)), pending = new Set();
+    // A previously unnumbered CSV row may now have a database-assigned number.
+    const withoutNumber = row => transactionKey({ ...row, doc_no: null });
+    const unnumbered = new Set(D.transactions.map(withoutNumber));
     const rows = []; let invalid = 0, duplicate = 0;
     data.slice(1).forEach(source => {
       const date = isoDate(get(source, 'date')), description = String(get(source, 'desc') || '').trim();
@@ -460,7 +483,7 @@
       const clearText = norm(get(source, 'clear'));
       const activity = String(get(source, 'activity') || '').trim(), notes = String(get(source, 'notes') || '').trim();
       const row = {
-        txn_date: date, doc_type: String(get(source, 'type') || '').trim() || null,
+        txn_date: date, doc_type: String(get(source, 'type') || '').trim().replace(/[. ]+$/, '') || null,
         doc_no: get(source, 'no') === '' ? null : Math.trunc(num(get(source, 'no'))), description,
         amount_out: num(get(source, 'out')), amount_in: num(get(source, 'in')),
         account_id: account?.id || null, bal_type: bal,
@@ -475,7 +498,7 @@
         notes: ((activity ? '[กิจกรรม] ' + activity + '\n' : '') + notes).trim() || null
       };
       const key = transactionKey(row);
-      if (existing.has(key) || pending.has(key)) { duplicate++; return; }
+      if (existing.has(key) || pending.has(key) || (row.doc_no == null && unnumbered.has(key))) { duplicate++; return; }
       pending.add(key); rows.push(row);
     });
     if (!rows.length) { U.toast(`ไม่มีรายการใหม่ให้นำเข้า (ซ้ำ ${duplicate}, ไม่สมบูรณ์ ${invalid})`, 'err'); return; }

@@ -283,10 +283,12 @@ window.Store = (function () {
     return session.email;
   }
 
-  // เลขที่เอกสารถัดไป (running number) ต่อปีงบ
-  function nextDocNo() {
-    const nums = txnsFY().map(t => t.doc_no).filter(n => Number.isFinite(n));
-    return (nums.length ? Math.max(...nums) : 0) + 1;
+  // Preview only. PostgreSQL assigns the number while holding the school lock.
+  function nextDocNo(type, date = defaultDateForFY()) {
+    if (!type || !date) return null;
+    return txnsFY(fyOfDate(date)).reduce((max, t) =>
+      (t.doc_type || '').trim().replace(/[. ]+$/, '') === type
+        ? Math.max(max, Number(t.doc_no) || 0) : max, 0) + 1;
   }
 
   return { init, isConfigured, client, getSession, login, validateSession, logout, requestPasswordReset, confirmPasswordReset, data, loadAll, insert, insertMany, update, remove,
