@@ -31,23 +31,103 @@
     return { b, rin, rout };
   }
 
+  const groups = [/อนุบาล.*อุดหนุน|อุดหนุน.*อนุบาล/, /ประถม.*อุดหนุน|อุดหนุน.*ประถม/, /^กองทุน/, /^รายได้/, /^อาหารกลางวัน/, /^ปัจจัยพื้นฐาน/, /^หนังสือเรียน/, /^อุปกรณ์การเรียน/];
+  function rank(name) {
+    const i = groups.findIndex(re => re.test(name));
+    return i < 0 ? groups.length : i;
+  }
+
+  function annualRows(accounts, txns, school, fy) {
+    const rows = [];
+    for (const acc of accounts) {
+      const nursery = rank(acc.name) === 0 && school === 'โรงเรียนวัดทุ่งจาน' && Number(fy) === 2570;
+      const early = 'ยกระดับคุณภาพการศึกษาปฐมวัย';
+      const byProject = new Map();
+      function get(project, activity) {
+        const key = JSON.stringify([project, activity]);
+        if (!byProject.has(key)) byProject.set(key, {acc, project, activity, plan:null, carry:0, income:0, paid:0});
+        return byProject.get(key);
+      }
+      // แผนปี 2570 ชีต รายละเอียด แถว 5–8 ไม่ใช่รายการรับเงิน
+      const plan = nursery ? [
+        ['หนูน้อยสุขภาพดี',8000], ['พัฒนาการด้านภาษาและการสื่อสาร',3000],
+        ['สุขภาพจิตดี',3000], ['ส่งเสริมพัฒนาการทางสังคมและคุณธรรม',2000]
+      ] : [];
+      for (const [name, budget] of plan) get(early, 'กิจกรรม'+name).plan = budget;
+      for (const t of txns) {
+        if (t.account_id !== acc.id) continue;
+        const opening = /^ยอดยกมาต้นปีงบประมาณ/.test(t.description || '');
+        let project = String(t.project || '').trim() || (opening ? 'ยอดยกมา' : acc.name);
+        let activity = U.activityOf(t);
+        if (nursery && (project.replace(/^โครงการ/, '') === early ||
+            (opening && !t.project && Number(t.amount_in) === 2483))) {
+          project = early;
+          const match = plan.find(([name]) => activity ? activity.replace(/^กิจกรรม/, '') === name :
+            (t.description || '').includes(name));
+          if (match) activity = 'กิจกรรม'+match[0];
+          else if (opening && !activity && Number(t.amount_in) === 2483) activity = 'กิจกรรมสุขภาพจิตดี';
+        }
+        const row = get(project, activity);
+        row[opening ? 'carry' : 'income'] += Number(t.amount_in || 0);
+        row.paid += Number(t.amount_out || 0);
+      }
+      if (!byProject.size) get(acc.name, '');
+      rows.push(...Array.from(byProject.values()).sort((a,b) =>
+        a.project.localeCompare(b.project,'th') || (nursery ? 0 : a.activity.localeCompare(b.activity,'th'))));
+    }
+    return rows;
+  }
+
+  function annualCard(accounts, school) {
+    const rows = annualRows(accounts, Store.txnsFY(), school.name, Store.getFY());
+    const card = U.el(`<details class="card no-print" open><summary style="cursor:pointer"><b>เงินนอกงบประมาณตามบัญชีและโครงการ · ปี ${Store.getFY()}</b></summary>
+      <div class="sub">ทุกบัญชีตลอดปี · เลือกชื่อบัญชีเพื่อดูทะเบียนรายเดือนด้านล่าง · งบตามแผนแยกจากยอดรับจริง</div>
+      <div class="table-wrap"><table class="data"><thead><tr><th>บัญชี</th><th>โครงการ</th><th>กิจกรรม</th>
+      <th>ยกมา</th><th>งบใหม่ตามแผน</th><th>รวมตามแผน</th><th>รับจริง</th><th>จ่ายจริง</th></tr></thead><tbody></tbody></table></div></details>`);
+    const body = card.querySelector('tbody');
+    const cell = v => `<td class="num">${v == null ? '—' : U.money(v)}</td>`;
+    for (const acc of accounts) {
+      const list = rows.filter(r => r.acc === acc);
+      const total = key => list.reduce((s,r) => s + r[key],0);
+      const budget = list.some(r => r.plan != null) ? total('plan') : null;
+      const head = U.el(`<tr class="sum"><td colspan="3"><button type="button" class="chip">${U.esc(acc.name)}</button></td>
+        ${cell(total('carry'))}${cell(budget)}${cell(budget == null ? null : budget+total('carry'))}${cell(total('income'))}${cell(total('paid'))}</tr>`);
+      head.querySelector('button').onclick = () => {
+        accId = acc.id;
+        const latest = accTxns(acc.id).at(-1);
+        if (latest) filterMonth = U.ymOf(latest.txn_date);
+        App.go('reg-offbudget');
+        requestAnimationFrame(() => document.querySelector('.offbudget-sheet')?.scrollIntoView());
+      };
+      body.appendChild(head);
+      for (const r of list) {
+        if (r.project === acc.name && !r.activity && list.length === 1) continue;
+        body.appendChild(U.el(`<tr><td></td><td>${U.esc(r.project)}</td><td>${U.esc(r.activity)}</td>
+          ${cell(r.carry)}${cell(r.plan)}${cell(r.plan == null ? null : r.plan+r.carry)}${cell(r.income)}${cell(r.paid)}</tr>`));
+      }
+    }
+    return card;
+  }
+
   function render(c) {
     const D = Store.data();
     if (!D.accounts.length) { c.appendChild(U.el('<div class="card"><div class="empty">ยังไม่มีบัญชี — เพิ่มได้ที่ “ข้อมูลหลัก → บัญชี”</div></div>')); return; }
-    if (!accId || !Store.accountById(accId)) accId = D.accounts[0].id;
+    const accounts = [...D.accounts].sort((a,b) => rank(a.name)-rank(b.name) || a.name.localeCompare(b.name,'th'));
+    if (!accId || !Store.accountById(accId)) accId = accounts[0].id;
     const months = App.monthOptions();
-    if (!filterMonth) filterMonth = months[0] || U.ymOf(U.todayISO());
+    if (!months.includes(filterMonth)) filterMonth = months[0] || U.ymOf(U.todayISO());
     const acc = Store.accountById(accId);
     const s = D.school || {};
 
     // ----- เลือกบัญชี -----
     const chips = U.el('<div class="card no-print"><div class="sub">เลือกบัญชี</div><div class="chips" id="accChips"></div></div>');
     const box = chips.querySelector('#accChips');
-    D.accounts.forEach(a => {
+    accounts.forEach(a => {
       const chip = U.el(`<div class="chip ${a.id === accId ? 'active' : ''}">${U.esc(a.name)}</div>`);
       chip.onclick = () => { accId = a.id; App.go('reg-offbudget'); };
       box.appendChild(chip);
     });
+    c.appendChild(annualCard(accounts,s));
     c.appendChild(chips);
 
     // ----- toolbar -----
@@ -109,7 +189,6 @@
     const grouped = new Map();
     accTxns(acc.id).filter(t => U.ymOf(t.txn_date) === m).forEach(t => {
       const activity = activityName(t);
-      if (!activity) return;
       const project = String(t.project || 'ไม่ระบุโครงการ').trim();
       const key = `${project}\u0000${activity}`;
       const row = grouped.get(key) || { project, activity, amountIn: 0, amountOut: 0 };
@@ -124,7 +203,7 @@
   function buildActivitySummary(acc, m) {
     const rows = activityTotals(acc, m);
     const card = U.el(`<div class="card activity-summary-page">
-      <h3>สรุปเงินตามกิจกรรม</h3>
+      <h3>สรุปเงินตามโครงการและกิจกรรม</h3>
       <div class="sub">รวมยอดกิจกรรมย่อยของบัญชี ${U.esc(acc.name)}</div>
       <div class="table-wrap"><table class="data"><thead><tr>
         <th>โครงการ</th><th>กิจกรรมย่อย</th><th class="num">รับ</th><th class="num">จ่าย</th><th class="num">สุทธิ</th>
@@ -132,10 +211,10 @@
     </div>`);
     const tb = card.querySelector('tbody');
     if (!rows.length) {
-      tb.appendChild(U.el('<tr><td colspan="5"><div class="empty">ยังไม่มีรายการที่ระบุกิจกรรมในเดือนนี้</div></td></tr>'));
+      tb.appendChild(U.el('<tr><td colspan="5"><div class="empty">ยังไม่มีรายการในเดือนนี้</div></td></tr>'));
     } else {
       rows.forEach(r => tb.appendChild(U.el(`<tr>
-        <td>${U.esc(r.project)}</td><td>${U.esc(r.activity)}</td>
+        <td>${U.esc(r.project)}</td><td>${U.esc(r.activity || 'ไม่ระบุกิจกรรม')}</td>
         <td class="num money-in">${U.money0(r.amountIn)}</td>
         <td class="num money-out">${U.money0(r.amountOut)}</td>
         <td class="num"><b>${U.money(r.amountIn - r.amountOut)}</b></td>
