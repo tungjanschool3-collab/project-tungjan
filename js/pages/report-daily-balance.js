@@ -239,10 +239,16 @@
         document.fonts.ready
       ]);
     }
+    // html2pdf lays this clone out inside the printable width of the A4 page.
+    const printable = node.cloneNode(true);
+    Object.assign(printable.style, { width: '100%', maxWidth: '100%', margin: '0', padding: '0 2px' });
+    const headings = printable.querySelectorAll('th');
+    headings[2].innerHTML = 'เงินฝาก<br>ธนาคาร';
+    headings[3].innerHTML = 'เงินฝาก<br>ส่วนราชการ<br>ผู้เบิก';
     await html2pdf().set({ margin: [8, 9, 8, 9], filename: `รายงานเงินคงเหลือประจำวัน_${reportDate}.pdf`,
       image: { type: 'jpeg', quality: 0.98 }, html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
       jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }, pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
-    }).from(node).save();
+    }).from(printable).save();
   }
 
   function render(c) {
