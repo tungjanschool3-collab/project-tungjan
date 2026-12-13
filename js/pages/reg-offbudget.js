@@ -49,11 +49,15 @@
     return months.length ? months : [start];
   }
 
+  function activeAccounts() {
+    return Store.data().accounts.filter(a=>a.active!==false)
+      .sort((a,b) => rank(a.name)-rank(b.name) || a.name.localeCompare(b.name,'th'));
+  }
+
   function render(c) {
     const D = Store.data();
-    const active = D.accounts.filter(a=>a.active!==false);
-    if (!active.length) { c.appendChild(U.el('<div class="card"><div class="empty">ยังไม่มีบัญชี — เพิ่มได้ที่ “ข้อมูลหลัก → บัญชี”</div></div>')); return; }
-    const accounts = active.sort((a,b) => rank(a.name)-rank(b.name) || a.name.localeCompare(b.name,'th'));
+    const accounts = activeAccounts();
+    if (!accounts.length) { c.appendChild(U.el('<div class="card"><div class="empty">ยังไม่มีบัญชี — เพิ่มได้ที่ “ข้อมูลหลัก → บัญชี”</div></div>')); return; }
     if (!accId || !accounts.some(a=>a.id===accId)) accId = accounts[0].id;
     const months = bookMonths();
     if (!months.includes(filterMonth)) filterMonth = 'all';
@@ -89,7 +93,7 @@
     tools.querySelector('#xlsBtn').hidden = all;
     tools.querySelector('#xlsBtn').onclick = () => exportBook(acc, selected, s);
     tools.querySelector('#xlsAllBtn').onclick = () => exportBook(acc, months, s);
-    tools.querySelector('#booksZip').onclick = e => downloadBooks(e.currentTarget,accounts,months,s);
+    tools.querySelector('#booksZip').onclick = e => RegisterZip.download(e.currentTarget,'ทะเบียนเงินนอกงบประมาณ',zipBooks);
     c.appendChild(tools);
     const book = U.el('<div class="account-book"></div>');
     book.appendChild(U.el(`<style>@media print {
@@ -298,17 +302,20 @@
       bookSheets(acc,months,school),{landscape:true,repeatRows:5});
   }
 
-  function downloadBooks(button,accounts,months,school) {
-    return RegisterZip.download(button,'ทะเบียนเงินนอกงบประมาณ',{landscape:true,repeatRows:5},()=>accounts.map((acc,i)=>({
+  function zipBooks() {
+    const months = bookMonths(), school = Store.data().school || {};
+    return activeAccounts().map((acc,i)=>({
+        layout:{landscape:true,repeatRows:5},
         name:String(i+1).padStart(2,'0')+' '+acc.name.replace(/[\\/:*?"<>|]/g,'_'),
         sheets:bookSheets(acc,months,school),
         forms:months.map(m=>buildSheet(acc,m,school))
-      })));
+      }));
   }
 
   window.RegOffbudget = { select: id => { accId = id; } };
 
   App.register('reg-offbudget', {
+    zipBooks, bookCount:()=>activeAccounts().length,
     title: 'ทะเบียนคุมเงินนอกงบประมาณ',
     subtitle: 'เลือกบัญชี → ดูยอดรับ/จ่าย/คงเหลือแบบสะสม',
     render,

@@ -111,7 +111,7 @@
     return new Uint8Array(pdf.output('arraybuffer'));
   }
 
-  async function download(button, prefix, layout, snapshot) {
+  async function download(button, prefix, snapshot) {
     if (button.disabled) return;
     if (!window.XLSX || !window.html2pdf || !window.fflate)
       return U.toast('โหลดเครื่องมือส่งออกไม่ครบ กรุณาโหลดหน้าเว็บใหม่','err');
@@ -120,7 +120,6 @@
       if (!button.isConnected || Store.getFY()!==fy) throw new Error('ทะเบียนที่เลือกเปลี่ยนไป');
     };
     const host = U.el('<div aria-hidden="true" style="position:fixed;left:-5000px;top:0;width:281mm;pointer-events:none"></div>');
-    host.style.width = layout.landscape ? '281mm' : '194mm';
     button.disabled = true;
     document.body.appendChild(host);
     try {
@@ -129,6 +128,8 @@
       const books = snapshot();
       for (const [i,book] of books.entries()) {
         check();
+        const layout = book.layout;
+        host.style.width = layout.landscape ? '281mm' : '194mm';
         button.textContent = 'กำลังจัดเล่ม '+(i+1)+' / '+books.length;
         files['Excel/'+book.name+'.xlsx'] = Exporter.sheetsA4Bytes(book.sheets,layout);
         files['PDF/'+book.name+'.pdf'] = await bookPdf(book.forms,host,check,layout.landscape);
@@ -151,15 +152,16 @@
   }
 
 
-  function byType(button, prefix, landscape, kinds, groups, sheet, workbookSheet, school) {
-    return download(button,prefix,{landscape,repeatRows:3},()=>kinds.map((kind,i)=>{
+  function byType(landscape, kinds, groups, sheet, workbookSheet, school) {
+    return kinds.map((kind,i)=>{
       const group = groups.find(g=>g.kind===kind) || {kind,rows:[],amount:0};
       return {
         name:String(i+1).padStart(2,'0')+' '+kind,
+        layout:{landscape,repeatRows:3},
         forms:[sheet(group,'',school)],
         sheets:[workbookSheet(group,'',school,kind)]
       };
-    }));
+    });
   }
   window.RegisterZip = {download,byType};
 })();

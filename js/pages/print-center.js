@@ -3,9 +3,24 @@
     'reg-subsidy','reg-utility','report-daily-balance','report-projects','assessment-2544'];
   let selected = 'report-daily-balance';
 
+  const registers = [
+    ['reg-offbudget','01 เงินนอกงบประมาณ'],
+    ['reg-vouchers','02 บค บร บจ บย'],
+    ['reg-orders','03 ใบสั่งซื้อ ใบสั่งจ้าง ไปราชการ']
+  ];
+
+  function allBooks() {
+    return registers.flatMap(([key,folder]) => App.pages[key].zipBooks()
+      .map(book => ({...book, name:folder+'/'+book.name})));
+  }
+
   function render(container) {
     const toolbar = U.el('<div class="toolbar no-print"><label>เลือกเอกสาร <select></select></label></div>');
     const select = toolbar.querySelector('select');
+    const count = registers.reduce((n,[key])=>n+App.pages[key].bookCount(),0);
+    const zip = U.el(`<button type="button" class="btn primary" id="allRegistersZip" aria-live="polite">ดาวน์โหลด ZIP รวมทะเบียน ${count} เล่ม ปี ${Store.getFY()} (PDF + Excel)</button>`);
+    zip.onclick = () => RegisterZip.download(zip,'รวมทะเบียน',allBooks);
+    toolbar.appendChild(zip);
     for (const key of documents) {
       select.add(new Option(App.pages[key].title,key));
     }

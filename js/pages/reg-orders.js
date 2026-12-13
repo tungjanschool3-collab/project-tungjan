@@ -124,8 +124,8 @@
         groups.map(g=>workbookSheet(g,month,school,g.kind)), {landscape:true,repeatRows:3});
     }
     types.onchange = dates.onchange = refresh;
-    tools.querySelector('#registerZip').onclick = e => RegisterZip.byType(
-      e.currentTarget,'ทะเบียนซื้อจ้างและไปราชการ',true,kinds,groupsFor(txns,'',''),sheet,workbookSheet,school);
+    tools.querySelector('#registerZip').onclick = e => RegisterZip.download(
+      e.currentTarget,'ทะเบียนซื้อจ้างและไปราชการ',zipBooks);
     tools.querySelector('#xlsAllBtn').onclick = () => {
       const all = [...new Set(txns.map(t=>U.ymOf(t.txn_date)))].sort();
       const sheets = all.flatMap(m=>groupsFor(txns,m,selected).map(g=>workbookSheet(g,m,school,g.kind+' '+m)));
@@ -134,7 +134,11 @@
     };
     refresh();
   }
+  function zipBooks() {
+    return RegisterZip.byType(true,kinds,groupsFor(Store.txnsFY(),'',''),sheet,workbookSheet,Store.data().school || {});
+  }
   App.register('reg-orders', {
+    zipBooks, bookCount:()=>kinds.length,
     title:'ทะเบียนใบสั่งซื้อ / ใบสั่งจ้าง / ไปราชการ',
     subtitle:'ไปราชการเรียงตามเลขบันทึก หากไม่มีจะแสดงเลขเอกสารอ้างอิง', render
   });

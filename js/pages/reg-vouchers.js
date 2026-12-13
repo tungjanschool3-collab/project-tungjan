@@ -120,8 +120,8 @@
         groups.map(g=>workbookSheet(g,month,school,g.kind)), {repeatRows:3});
     }
     types.onchange = dates.onchange = refresh;
-    tools.querySelector('#registerZip').onclick = e => RegisterZip.byType(
-      e.currentTarget,'ทะเบียน_บค_บร_บจ_บย',false,kinds,groupsFor(txns,'',''),sheet,workbookSheet,school);
+    tools.querySelector('#registerZip').onclick = e => RegisterZip.download(
+      e.currentTarget,'ทะเบียน_บค_บร_บจ_บย',zipBooks);
     tools.querySelector('#xlsAllBtn').onclick = () => {
       const all = [...new Set(txns.filter(typeOf).map(t=>U.ymOf(t.txn_date)))].sort();
       const sheets = all.flatMap(m=>groupsFor(txns,m,selected).map(g=>workbookSheet(g,m,school,g.kind+' '+m)));
@@ -130,7 +130,11 @@
     };
     refresh();
   }
+  function zipBooks() {
+    return RegisterZip.byType(false,kinds,groupsFor(Store.txnsFY(),'',''),sheet,workbookSheet,Store.data().school || {});
+  }
   App.register('reg-vouchers', {
+    zipBooks, bookCount:()=>kinds.length,
     title:'ทะเบียนคุม บค / บร / บจ / บย',
     subtitle:'แยกประเภทและเรียงเลขเอกสารจากน้อยไปมาก', render
   });
