@@ -16,7 +16,27 @@
   function rows(){const txns=Store.txnsFY();return Store.projectsFY().map((p,i)=>{const m=meta(p.note),activities=activityRows(p,txns,m),configured=Number(p.budget||0)+Number(p.budget_adjust||0),activityBudget=activities.reduce((s,a)=>s+a.budget,0),received=configured||activityBudget,liveSpent=txnSpent(p,txns),spent=liveSpent>0?liveSpent:(m.importedSpent==null?0:m.importedSpent);return{no:i+1,p,activity:m.activity,activities,allocations:m.allocations,spentRounds:m.spentRounds,received,spent,remain:received-spent,percent:received>0?spent/received*100:spent>0?100:0};});}
   function totals(rs){const received=rs.reduce((s,r)=>s+r.received,0),spent=rs.reduce((s,r)=>s+r.spent,0);return{received,spent,remain:received-spent,percent:received>0?spent/received*100:0};}
 
-  function render(c){const rs=rows(),school=Store.data().school||{};const tools=U.el(`<div class="toolbar no-print"><button class="btn primary" id="imp">⬆️ นำเข้าโครงการ CSV</button><button class="btn ghost" id="tpl">📄 ไฟล์ตัวอย่าง</button><input type="file" id="file" accept=".csv" style="display:none"><div class="spacer"></div><button class="btn print" id="pdf">⬇️ PDF / พิมพ์</button><button class="btn excel" id="xls">⬇️ Excel</button></div>`),file=tools.querySelector('#file');tools.querySelector('#imp').onclick=()=>file.click();file.onchange=()=>{if(file.files[0])importCSV(file.files[0]);file.value='';};tools.querySelector('#tpl').onclick=template;tools.querySelector('#pdf').onclick=()=>window.print();tools.querySelector('#xls').onclick=()=>excel(rs,school);c.append(tools,screen(rs),printSheet(rs,school));}
+  const printHeaders = ['ที่', 'ชื่อโครงการ', 'ชื่อกิจกรรม', 'เงินที่ได้รับ',
+    ...Array.from({ length: 6 }, (_, i) => `จัดสรร\nรอบ ${i + 1}`), 'ใช้จ่ายรวม',
+    ...Array.from({ length: 4 }, (_, i) => `ใช้จ่าย\nรอบ ${i + 1}`), 'คงเหลือ', 'ใช้ไป (%)'];
+  const signerLabels = ['เจ้าหน้าที่การเงิน', 'ผู้ตรวจสอบ', 'ผู้อำนวยการ'];
+  const signerNames = school => [school.finance_officer, school.auditor, school.director];
+  function exportRows(rs) {
+    const sum = totals(rs);
+    return [...rs.map(values), ['รวมทั้งสิ้น', '', '', sum.received, ...Array(6).fill(''),
+      sum.spent, ...Array(4).fill(''), sum.remain, Number(sum.percent.toFixed(2))]];
+  }
+
+  function render(c){const rs=rows(),school=Store.data().school||{};const tools=U.el(`<div class="toolbar no-print"><button class="btn primary" id="imp">⬆️ นำเข้าโครงการ CSV</button><button class="btn ghost" id="tpl">📄 ไฟล์ตัวอย่าง</button><input type="file" id="file" accept=".csv" style="display:none"><div class="spacer"></div><button class="btn print" id="pdf">⬇️ PDF / พิมพ์</button><button class="btn excel" id="xls">⬇️ Excel</button></div>`),file=tools.querySelector('#file');tools.querySelector('#imp').onclick=()=>file.click();file.onchange=()=>{if(file.files[0])importCSV(file.files[0]);file.value='';};tools.querySelector('#tpl').onclick=template;tools.querySelector('#pdf').onclick=printBudget;tools.querySelector('#xls').onclick=()=>excel(rs,school);c.append(tools,screen(rs),printSheet(rs,school));}
+  async function printBudget() {
+    try {
+      const fonts = await Promise.all([400, 700].map(weight => document.fonts.load(`${weight} 12pt "TH Sarabun New"`, 'รายงาน')));
+      if (fonts.some(faces => !faces.length)) throw new Error('Missing report font');
+      window.print();
+    } catch {
+      U.toast('โหลดฟอนต์ TH Sarabun New ไม่สำเร็จ กรุณาลองใหม่', 'err');
+    }
+  }
   const headers=()=>COLS.map(c=>c[1]);
   function values(r){return[r.no,r.p.name,r.activity,r.received,...r.allocations,r.spent,...r.spentRounds,r.remain,Number(r.percent.toFixed(2))];}
   function pct(v){return Math.max(0,Math.min(100,Number(v)||0));}
@@ -150,11 +170,66 @@
     ];
     Exporter.download('ใบสรุปผลโครงการ.xlsx','สรุปผลโครงการ',rows,{cols:[40,42,42],numCols:[1],merges:['A1:C1']});
   }
-  function printSheet(rs,s){const t=totals(rs),sheet=U.el(`<div class="print-only sheet project-report"><style>@media print{@page{size:A4 landscape;margin:7mm}.project-report{width:100%;font-size:8px}.project-report table.reg{font-size:7px}.project-report table.reg th,.project-report table.reg td{padding:2px 3px}}</style><div class="doc-head"><div class="fy">ปีงบประมาณ ${Store.getFY()}</div><img class="doc-logo" src="assets/logo.png" alt=""><div class="t1">รายงานงบโครงการ</div><div class="t2">${U.esc(s.name||'')} ${U.esc(s.district||'')} จังหวัด${U.esc(s.province||'')}</div></div></div>`),table=U.el(`<table class="reg"><thead><tr>${headers().map(h=>`<th>${h.replace('จำนวนที่ใช้ในรอบที่','ใช้รอบ').replace('จัดสรรรอบที่','จัดสรร')}</th>`).join('')}</tr></thead><tbody></tbody></table>`),b=table.querySelector('tbody');rs.forEach(r=>b.appendChild(U.el(`<tr>${values(r).map((v,i)=>`<td class="${i===0?'c':i>2?'num':''}">${i===1||i===2?U.esc(v):i>2?money(v):v}</td>`).join('')}</tr>`)));b.appendChild(U.el(`<tr class="sum"><td colspan="3" class="c">รวมทั้งสิ้น</td><td class="num">${money(t.received)}</td><td colspan="6"></td><td class="num">${money(t.spent)}</td><td colspan="4"></td><td class="num">${money(t.remain)}</td><td class="num">${t.percent.toFixed(2)}</td></tr>`));sheet.appendChild(table);if(window.TxnEditor?.signRow)sheet.appendChild(window.TxnEditor.signRow(s));return sheet;}
+  function printSheet(rs, school) {
+    const widths = [3, 14, 13, 7.5, ...Array(6).fill(4.35), 7.5, ...Array(4).fill(4.35), 7.5, 4];
+    const data = exportRows(rs);
+    return U.el(`<section class="print-only project-report">
+      <div class="project-report-year">ปีงบประมาณ ${Store.getFY()}</div>
+      <h1>รายงานงบโครงการ</h1><div class="project-report-school">${U.esc(school.name || '')} ${U.esc(school.district || '')} ${school.province ? 'จังหวัด' + U.esc(school.province) : ''}</div>
+      <table class="project-report-table">
+        <colgroup>${widths.map(width => `<col style="width:${width}%">`).join('')}</colgroup>
+        <thead><tr>${printHeaders.map(label => `<th scope="col">${label.replace('\n', '<br>')}</th>`).join('')}</tr></thead>
+        <tbody>${data.map((row, index) => `<tr${index === data.length - 1 ? ' class="project-report-total"' : ''}>${
+          row.map((value, col) => {
+            if (index === data.length - 1 && col < 3) return col === 0 ? '<td colspan="3">รวมทั้งสิ้น</td>' : '';
+            if (col < 3 || typeof value !== 'number') return `<td>${U.esc(value)}</td>`;
+            const display = money(value);
+            const size = Math.min(11, (widths[col] * 14) / display.length);
+            return `<td class="num" style="font-size:${size.toFixed(2)}pt">${display}</td>`;
+          }).join('')
+        }</tr>`).join('')}</tbody>
+      </table>
+      <div class="project-report-signers">${signerNames(school).map((name, i) => `<div>ลงชื่อ............................ ${signerLabels[i]}<br>(${U.esc(name || '')})</div>`).join('')}</div>
+    </section>`);
+  }
   const csvCell=v=>{const s=String(v==null?'':v);return/[",\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;};
   function download(name,data){const blob=new Blob([String.fromCharCode(0xFEFF)+data.map(r=>r.map(csvCell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);}
   function template(){download('แม่แบบรายงานงบโครงการ.csv',[headers(),[1,'โครงการตัวอย่าง','กิจกรรมตัวอย่าง',100000,20000,20000,20000,20000,10000,10000,45000,10000,12000,13000,10000,55000,45]]);U.toast('ดาวน์โหลดไฟล์ตัวอย่างแล้ว');}
   async function importCSV(file){if(!window.XLSX){U.toast('ยังโหลดตัวอ่านไฟล์ไม่สำเร็จ','err');return;}let a;try{const buf=await file.arrayBuffer(),wb=XLSX.read(new Uint8Array(buf),{type:'array'});a=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,blankrows:false,defval:''});}catch(e){U.toast('อ่านไฟล์ไม่สำเร็จ: '+(e.message||e),'err');return;}if(!a||a.length<2){U.toast('ไฟล์ว่าง','err');return;}const hs=a[0].map(h=>String(h||'').toLowerCase().trim()),idx={};COLS.forEach(c=>idx[c[0]]=hs.findIndex(h=>c[2].some(m=>h.includes(m.toLowerCase()))));if(idx.project<0){U.toast('ไม่พบคอลัมน์ “ชื่อโครงการ”','err');return;}const get=(r,k)=>idx[k]>=0?r[idx[k]]:'',items=a.slice(1).map(r=>{const name=String(get(r,'project')||'').trim();if(!name)return null;const sr=Array.from({length:4},(_,i)=>num(get(r,`s${i+1}`))),sv=get(r,'spent');return{name,budget:num(get(r,'received')),activity:String(get(r,'activity')||'').trim(),allocations:Array.from({length:6},(_,i)=>num(get(r,`a${i+1}`))),spentRounds:sr,spent:sv===''?sr.reduce((x,y)=>x+y,0):num(sv)};}).filter(Boolean);if(!items.length){U.toast('ไม่พบข้อมูลโครงการ','err');return;}App.confirmDialog(`พบ ${items.length} รายการ — ยืนยันนำเข้า? รายการเดิมที่ชื่อโครงการและกิจกรรมตรงกันจะถูกอัปเดต`,async()=>{try{const fy=Store.getFY(),existing=Store.projectsFY(),used=new Set();let added=0,updated=0;for(const x of items){const found=existing.find(p=>!used.has(p.id)&&(p.name||'').trim()===x.name&&meta(p.note).activity===x.activity),m={activity:x.activity,allocations:x.allocations,spentRounds:x.spentRounds,importedSpent:x.spent,note:found?meta(found.note).note:'',summary:found?summaryNote(found.note):undefined};if(found){used.add(found.id);await Store.update('projects',found.id,{budget:x.budget,budget_adjust:0,note:encode(m)});updated++;}else{await Store.insert('projects',{name:x.name,budget:x.budget,budget_adjust:0,note:encode(m),fiscal_year:fy,sort:(existing.length+added+1)*10,active:true});added++;}}U.toast(`นำเข้าแล้ว: เพิ่ม ${added} / อัปเดต ${updated}`);await Store.loadAll();App.go('report-projects');}catch(e){U.toast('นำเข้าไม่สำเร็จ: '+(e.message||e),'err');}},{danger:false,yes:'นำเข้า'});}
-  function excel(rs,s){const data=[[`รายงานงบโครงการ ${s.name||''} ปีงบประมาณ ${Store.getFY()}`],[],headers(),...rs.map(values)];Exporter.download('รายงานงบโครงการ.xlsx','งบโครงการ',data,{cols:[5,30,28,...Array(14).fill(15)],numCols:Array.from({length:14},(_,i)=>i+3),merges:['A1:Q1']});}
+  function excel(rs, school) {
+    if (!window.XLSX) { U.toast('ยังโหลดไลบรารี Excel ไม่สำเร็จ', 'err'); return; }
+    const report = exportRows(rs);
+    const makeSignerRow = labels => {
+      const row = [];
+      [0, 6, 12].forEach((col, i) => { row[col] = labels[i]; });
+      return row;
+    };
+    const data = [[`ปีงบประมาณ ${Store.getFY()}`], ['รายงานงบโครงการ'],
+      [[school.name, school.district, school.province && `จังหวัด${school.province}`].filter(Boolean).join(' ')],
+      printHeaders, ...report, [],
+      makeSignerRow(signerLabels.map(label => `ลงชื่อ............................ ${label}`)),
+      makeSignerRow(signerNames(school).map(name => `(${name || ''})`))];
+    const signerMerges = [data.length - 1, data.length].flatMap(row => [`A${row}:F${row}`, `G${row}:L${row}`, `M${row}:Q${row}`]);
+    const ws = Exporter.sheetFromAOA(data, {
+      cols: [5, 30, 24, 15, ...Array(6).fill(11), 15, ...Array(4).fill(11), 15, 10],
+      merges: ['A1:Q1', 'A2:Q2', 'A3:Q3', `A${4 + report.length}:C${4 + report.length}`, ...signerMerges],
+      numCols: Array.from({ length: 14 }, (_, i) => i + 3), font: { name: 'TH Sarabun New', sz: 14 }
+    });
+    ws['!rows'] = [{ hpt: 20 }, { hpt: 22 }, { hpt: 20 }, { hpt: 38 }];
+    const edge = { style: 'thin', color: { rgb: '111111' } };
+    data.forEach((row, r) => row.forEach((_, c) => {
+      const cell = ws[XLSX.utils.encode_cell({ r, c })];
+      if (!cell) return;
+      const inTable = r >= 3 && r < 4 + report.length;
+      cell.s.font.bold = r === 1 || r === 3 || r === 3 + report.length;
+      cell.s.alignment = {
+        horizontal: r === 0 ? 'right' : !inTable || c === 0 ? 'center' : c < 3 ? 'left' : r === 3 ? 'center' : 'right',
+        vertical: 'center', wrapText: r === 3 || (inTable && c < 3)
+      };
+      if (inTable) cell.s.border = { top: edge, bottom: edge, left: edge, right: edge };
+      if (r === 3) cell.s.fill = { patternType: 'solid', fgColor: { rgb: 'F4F5F1' } };
+    }));
+    Exporter.downloadA4('รายงานงบโครงการ.xlsx', 'งบโครงการ', ws, { landscape: true, repeatRows: 4 });
+  }
   App.register('report-projects',{title:'รายงานงบโครงการ',subtitle:'ดูจำนวนเงินและเปอร์เซ็นต์การใช้จ่ายของแต่ละโครงการและกิจกรรมย่อย',render});
 })();

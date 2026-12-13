@@ -324,6 +324,23 @@ table.reg tr.sum td{font-weight:700;background:#fafafa}
 .print-only{display:none}
 @font-face{font-family:'TH Sarabun New';src:url('../assets/fonts/THSarabunNew.ttf') format('truetype');font-weight:400;font-display:swap}
 @font-face{font-family:'TH Sarabun New';src:url('../assets/fonts/THSarabunNew%20Bold.ttf') format('truetype');font-weight:700;font-display:swap}
+@media print{
+  @page projectBudget{size:A4 landscape;margin:9mm}
+  .project-report{page:projectBudget;width:100%;font:12pt 'TH Sarabun New',Tahoma,sans-serif;color:#111}
+  .project-report-year{text-align:right}
+  .project-report h1,.project-report-school{text-align:center;margin:0}
+  .project-report h1{font-size:17pt}
+  .project-report-school{margin-bottom:3mm}
+  .project-report-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:11pt}
+  .project-report-table thead{display:table-header-group}
+  .project-report-table tr{break-inside:avoid}
+  .project-report-table th,.project-report-table td{border:1px solid #111;padding:1mm .7mm;line-height:1.1;overflow-wrap:anywhere}
+  .project-report-table th{background:#f4f5f1}
+  .project-report-table td:first-child{text-align:center}
+  .project-report-table .num{text-align:right;white-space:nowrap}
+  .project-report-total{font-weight:700;break-after:avoid}
+  .project-report-signers{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;margin-top:5mm;break-inside:avoid}
+}
 .daily-balance-page{max-width:794px;margin:0 auto;background:#fff;color:#111;font-family:'TH Sarabun New',Tahoma,sans-serif}
 .daily-balance-page .report-top{position:relative;text-align:center;margin-bottom:7px;line-height:1.25}
 .daily-balance-page .report-fy{text-align:right;font-size:15px;margin-bottom:4px}

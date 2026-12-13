@@ -49,16 +49,22 @@ window.Exporter = (function () {
     XLSX.writeFile(wb, filename, { compression: true });
   }
 
-  function downloadA4(filename, sheetName, ws) {
+  function downloadA4(filename, sheetName, ws, { landscape = false, repeatRows = 0 } = {}) {
     const wb = XLSX.utils.book_new();
     ws['!margins'] = { left: 0.35, right: 0.35, top: 0.35, bottom: 0.35, header: 0, footer: 0 };
     XLSX.utils.book_append_sheet(wb, ws, sheetName);
+    if (repeatRows) {
+      const sheetRef = sheetName.replace(/'/g, "''");
+      wb.Workbook = { Names: [{ Name: '_xlnm.Print_Titles', Sheet: 0, Ref: `'${sheetRef}'!$1:$${repeatRows}` }] };
+    }
     // The styled XLSX writer supports margins but omits the worksheet's fit-to-page settings.
     const zip = XLSX.CFB.read(new Uint8Array(XLSX.write(wb, { type: 'array', bookType: 'xlsx' })), { type: 'array' });
     const sheet = XLSX.CFB.find(zip, '/xl/worksheets/sheet1.xml');
     const original = new TextDecoder().decode(sheet.content);
+    const orientation = landscape ? 'landscape' : 'portrait';
+    const fitHeight = landscape ? 0 : 1;
     const xml = original.replace(/(<worksheet\b[^>]*>)/, '$1<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>')
-      .replace(/(<pageMargins\b[^>]*\/>)/, '$1<pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="1"/>');
+      .replace(/(<pageMargins\b[^>]*\/>)/, `$1<pageSetup paperSize="9" orientation="${orientation}" fitToWidth="1" fitToHeight="${fitHeight}"/>`);
     sheet.content = new TextEncoder().encode(xml);
     sheet.size = sheet.content.length;
     const bytes = XLSX.CFB.write(zip, { type: 'array', fileType: 'zip', compression: true });
