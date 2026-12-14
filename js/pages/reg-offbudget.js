@@ -195,7 +195,7 @@
   }
 
   const widths = [7,6,4,28,8,7,7,7,9,8,9];
-  const layout = {landscape:true,repeatRows:5,fitHeight:1,schoolLogo:true};
+  const layout = {landscape:true,repeatRows:5,fitHeight:1,schoolLogo:true,centerPrint:true};
 
   function buildSheet(acc, m, s) {
     const data = computeMonth(acc, m);
@@ -300,7 +300,7 @@
       const merges = ['C1:I1','C2:I2','J1:K1','A4:A5','B4:C4','D4:D5','E4:E5','F4:G4','H4:J4','K4:K5',
         'A6:D6','A'+(end-1)+':D'+(end-1),'A'+end+':D'+end,'F'+end+':G'+end];
       for (const n of [end+2,end+3]) merges.push('A'+n+':C'+n,'D'+n+':G'+n,'H'+n+':K'+n);
-      const ws = Exporter.sheetFromAOA(data,{merges,cols:widths.map(w=>w*1.9),numCols:[4,5,6,7,8,9]});
+      const ws = Exporter.sheetFromAOA(data,{merges,cols:[13.3,11.4,7.6,55,15.2,13.3,13.3,13.3,17.1,15.2,34],numCols:[4,5,6,7,8,9]});
       const line = {style:'thin',color:{rgb:'333333'}};
       const border = {top:line,bottom:line,left:line,right:line};
       const lines = (value,len) => String(value||'').split('\n').reduce((n,v)=>n+Math.max(1,Math.ceil(v.length/len)),0);
@@ -321,7 +321,7 @@
             total ? '#,##0.00' : '#,##0.00;-#,##0.00;'+(c===8?'0.00':'');
         }
         return {hpt:n===3?7:n===5?42:n===end+1?18:!grid||header||total?25:
-          5+19*Math.max(lines(r[3],47),lines(r[10],13))};
+          Math.min(409,3+21.75*Math.max(lines(r[3],60),lines(r[10],38)))};
       });
       return {name:U.thaiMonthYear(m),ws};
     });

@@ -93,7 +93,7 @@ window.Exporter = (function () {
     return zipSync(files);
   }
 
-  function sheetsA4Bytes(sheets, { landscape = false, repeatRows = 0, fitHeight = 0, logo = null } = {}) {
+  function sheetsA4Bytes(sheets, { landscape = false, repeatRows = 0, fitHeight = 0, logo = null, centerPrint = false } = {}) {
     const wb = XLSX.utils.book_new();
     const names = [];
     sheets.forEach(({name,ws}, i) => {
@@ -110,7 +110,7 @@ window.Exporter = (function () {
       const original = new TextDecoder().decode(sheet.content);
       const orientation = landscape ? 'landscape' : 'portrait';
       const xml = original.replace(/(<worksheet\b[^>]*>)/, '$1<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>')
-        .replace(/(<pageMargins\b[^>]*\/>)/, `$1<pageSetup paperSize="9" orientation="${orientation}" fitToWidth="1" fitToHeight="${fitHeight}"/>`);
+        .replace(/(<pageMargins\b[^>]*\/>)/, `${centerPrint ? '<printOptions horizontalCentered="1"/>' : ''}$1<pageSetup paperSize="9" orientation="${orientation}" fitToWidth="1" fitToHeight="${fitHeight}"/>`);
       sheet.content = new TextEncoder().encode(xml);
       sheet.size = sheet.content.length;
     });
