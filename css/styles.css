@@ -481,3 +481,26 @@ table.reg tr.sum td{font-weight:700;background:#fafafa}
   .order-reg tr,.order-card .sign-row{break-inside:avoid}
   .order-reg tr.sum,.order-card .sign-row{break-before:avoid}
 }
+
+/* Monthly 11-column register, shared by the preview, print and PDF. */
+.sheet.offbudget-sheet,.offbudget-sheet table.reg,.offbudget-sheet .sign-row{font-family:'TH Sarabun New',Sarabun,sans-serif}
+.offbudget-sheet .doc-head{min-height:56px;padding:0 15%;line-height:1.17}
+.offbudget-sheet .doc-head .doc-logo{width:54px;height:54px}
+.offbudget-sheet .doc-head .t1{font-size:21px}
+.offbudget-sheet .doc-head .t2{font-size:18px}
+.offbudget-sheet .doc-head .fy{font-size:16px}
+.offbudget-sheet table.reg{table-layout:fixed}
+.offbudget-sheet table.reg th,.offbudget-sheet table.reg td{padding:2px 4px;line-height:1.15;font-size:16px;overflow-wrap:anywhere}
+.offbudget-sheet table.reg th{vertical-align:middle}
+.offbudget-sheet table.reg td.num{white-space:nowrap;font-size:15px;padding-inline:1px}
+.offbudget-sheet table.reg td.offbudget-date{font-size:15px}
+.offbudget-sheet .sign-row{display:grid;grid-template-columns:repeat(3,1fr);font-size:17px;margin-top:24px;line-height:1.2}
+.offbudget-sheet .sign-row .s{white-space:normal;overflow-wrap:anywhere}
+@media screen{.account-book>.card{overflow-x:auto}.account-book .offbudget-sheet{min-width:960px}}
+@media print{
+  @page offbudgetLandscape{size:A4 landscape;margin:8mm}
+  body:has(.account-book),.account-book{page:offbudgetLandscape}
+  .account-book .offbudget-sheet{width:100%;min-width:0}
+  .offbudget-sheet thead{display:table-header-group}
+}
+.offbudget-sheet table.reg th.offbudget-doc-type{white-space:nowrap;padding-inline:0;font-size:13px}

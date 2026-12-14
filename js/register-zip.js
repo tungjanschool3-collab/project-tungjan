@@ -44,16 +44,7 @@
       Object.assign(sheet.style,{width:'100%',boxSizing:'border-box',padding:'0 14px',margin:'0'});
       const table = sheet.querySelector('table');
       const offbudget = sheet.classList.contains('offbudget-sheet');
-      if (offbudget) {
-        const columns = document.createElement('colgroup');
-        // Resolve the original two-tier heading before splitting the body across pages.
-        for (const width of [7,6,4,30,8,7,7,7,8,8,8]) {
-          const col = document.createElement('col');
-          col.style.width = width+'%';
-          columns.appendChild(col);
-        }
-        table.prepend(columns);
-      } else {
+      if (!offbudget) {
         if (!report) sheet.classList.add(landscape ? 'order-card' : 'voucher-card');
         sheet.style.minWidth = '0';
         if (!report) sheet.querySelector('.sign-row').style.fontSize = '16px';
@@ -62,7 +53,7 @@
       for (const cell of sheet.querySelectorAll('th,td')) {
         cell.style.overflowWrap='anywhere';
         if (!report && cell.classList.contains('num')) {
-          Object.assign(cell.style,{whiteSpace:'nowrap',paddingInline:'1px',fontSize:offbudget?'13px':landscape?'16px':'14px'});
+          Object.assign(cell.style,{whiteSpace:'nowrap',paddingInline:'1px',fontSize:offbudget?'15px':landscape?'16px':'14px'});
         }
       }
       await Promise.all([...sheet.querySelectorAll('img')].map(img=>img.decode()));
@@ -130,7 +121,7 @@
       const books = snapshot();
       for (const [i,book] of books.entries()) {
         check();
-        const layout = book.layout;
+        const layout = book.layout.schoolLogo ? {...book.layout,logo:await Exporter.schoolLogo()} : book.layout;
         host.style.width = layout.landscape ? '281mm' : '194mm';
         button.textContent = 'กำลังจัดเล่ม '+(i+1)+' / '+books.length;
         files['Excel/'+book.name+'.xlsx'] = Exporter.sheetsA4Bytes(book.sheets,layout);

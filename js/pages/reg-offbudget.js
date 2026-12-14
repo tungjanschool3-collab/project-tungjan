@@ -194,6 +194,9 @@
     return card;
   }
 
+  const widths = [7,6,4,28,8,7,7,7,9,8,9];
+  const layout = {landscape:true,repeatRows:5,fitHeight:1,schoolLogo:true};
+
   function buildSheet(acc, m, s) {
     const data = computeMonth(acc, m);
     const wrap = U.el('<div class="card"><div class="sheet offbudget-sheet"></div></div>');
@@ -212,6 +215,14 @@
       <th style="width:7%">ลูกหนี้</th><th style="width:7%">ใบสำคัญ</th>
       <th style="width:7%">เงินสด</th><th style="width:8%">เงินฝากธนาคาร</th><th style="width:8%">เงินฝากส่วนราชการ</th></tr>
       </thead><tbody></tbody></table>`);
+    const columns = document.createElement('colgroup');
+    widths.forEach(width => {
+      const col = document.createElement('col');
+      col.style.width = width + '%';
+      columns.appendChild(col);
+    });
+    table.prepend(columns);
+    table.querySelectorAll('th').forEach(th => th.style.removeProperty('width'));
     const tb = table.querySelector('tbody');
     // แถวยอดยกมา
     tb.appendChild(U.el(`<tr class="sum"><td colspan="4">ยอดยกมา ${U.thaiMonthYear(m)}</td>
@@ -261,11 +272,11 @@
   function aoaOf(acc, m, s) {
     const data = computeMonth(acc, m);
     const aoa = [
-      [`ทะเบียนคุมเงินนอกงบประมาณ  ประเภท: ${acc.name}`],
-      [`${s.name || ''} ${s.office || ''}  ปีงบประมาณ ${Store.getFY()}  ${U.thaiMonthYear(m)}`],
+      ['', '', 'ทะเบียนคุมเงินนอกงบประมาณ', '', '', '', '', '', '', 'ปีงบประมาณ '+Store.getFY()],
+      ['', '', 'ประเภทเงิน: '+acc.name+'   '+(s.name || '')+' '+(s.office || '')],
       [],
       ['วัน เดือน ปี', 'เลขที่เอกสาร', '', 'รายการ/โครงการ/กิจกรรม', 'รับ', 'จ่าย', '', 'คงเหลือ', '', '', 'หมายเหตุ'],
-      ['', 'บค./บจ./บย./บร.', shortThaiYear(m), '', '', 'ลูกหนี้', 'ใบสำคัญ', 'เงินสด', 'เงินฝากธนาคาร', 'เงินฝากส่วนราชการ', ''],
+      ['', 'บค./บจ./\nบย./บร.', shortThaiYear(m), '', '', 'ลูกหนี้', 'ใบสำคัญ', 'เงินสด', 'เงินฝากธนาคาร', 'เงินฝากส่วนราชการ', ''],
       [`ยอดยกมา ${U.thaiMonthYear(m)}`, '', '', '', '', '', '', data.start.b.cash, data.start.b.bank, data.start.b.gov, ''],
     ];
     let last = null, i = 0;
@@ -275,37 +286,57 @@
         Number(t.amount_in || 0), ps.debtor, ps.voucher, bal.cash, bal.bank, bal.gov, plainNotes(t)]);
     });
     const mt = data.monthTotals;
-    aoa.push(['', '', '', 'รวมเดือนนี้', mt.rin, mt.debtor, mt.voucher, data.endBal.cash, data.endBal.bank, data.endBal.gov, '']);
-    aoa.push(['', '', '', 'รวมตั้งแต่ต้นปี', data.cumTotals.rin, data.cumTotals.rout, '', data.endBal.cash, data.endBal.bank, data.endBal.gov, '']);
+    aoa.push(['รวมเดือนนี้', '', '', '', mt.rin, mt.debtor, mt.voucher, data.endBal.cash, data.endBal.bank, data.endBal.gov, '']);
+    aoa.push(['รวมตั้งแต่ต้นปี', '', '', '', data.cumTotals.rin, data.cumTotals.rout, '', data.endBal.cash, data.endBal.bank, data.endBal.gov, '']);
+    aoa.push([], ['ลงชื่อ.................... ผู้ลงบัญชี','','','ลงชื่อ.................... ผู้ตรวจสอบ','','','','ลงชื่อ.................... ผู้บริหารสถานศึกษา'],
+      ['('+(s.finance_officer||'')+')','','','('+(s.auditor||'')+')','','','','('+(s.director||'')+')']);
     return aoa;
   }
-  function opts() { return {
-    cols: [12, 12, 6, 38, 12, 12, 12, 12, 14, 15, 12],
-    numCols: [4, 5, 6, 7, 8, 9],
-    merges: ['A1:K1', 'A2:K2', 'A4:A5', 'B4:C4', 'D4:D5', 'E4:E5', 'F4:G4', 'H4:J4', 'K4:K5']
-  }; }
 
   function bookSheets(acc, months, school) {
     return months.map(m => {
       const data = aoaOf(acc,m,school);
-      const ws = Exporter.sheetFromAOA(data,{...opts(),wrapCols:[0,1,2,3,4,5,6,7,8,9,10],
-        font:{name:'TH Sarabun New',sz:14}});
-      ws['!rows'] = data.map((r,i)=>({hpt:i===4 ? 45 : i===5 ? 52 :
-        Math.max(34,20*Math.ceil((r[3]||'').length/33),22*Math.ceil((r[10]||'').length/8))}));
+      const end = data.length-3;
+      const merges = ['C1:I1','C2:I2','J1:K1','A4:A5','B4:C4','D4:D5','E4:E5','F4:G4','H4:J4','K4:K5',
+        'A6:D6','A'+(end-1)+':D'+(end-1),'A'+end+':D'+end,'F'+end+':G'+end];
+      for (const n of [end+2,end+3]) merges.push('A'+n+':C'+n,'D'+n+':G'+n,'H'+n+':K'+n);
+      const ws = Exporter.sheetFromAOA(data,{merges,cols:widths.map(w=>w*1.9),numCols:[4,5,6,7,8,9]});
+      const line = {style:'thin',color:{rgb:'333333'}};
+      const border = {top:line,bottom:line,left:line,right:line};
+      const lines = (value,len) => String(value||'').split('\n').reduce((n,v)=>n+Math.max(1,Math.ceil(v.length/len)),0);
+      ws['!rows'] = data.map((r,i)=>{
+        const n=i+1, grid=n>=4 && n<=end, header=n===4 || n===5;
+        const total=grid && (n===6 || n>=end-1);
+        for(let c=0;c<11;c++) {
+          const addr=XLSX.utils.encode_cell({r:i,c});
+          const cell=ws[addr] || (ws[addr]={t:'s',v:''});
+          const money=grid && !header && c>=4 && c<=9;
+          const horizontal=money || (n===1 && c===9) ? 'right' :
+            (grid && !header && ((n===6 && c===0) || c===3 || c===10)) ? 'left' : 'center';
+          cell.s={font:{name:'TH Sarabun New',sz:n<=2?17:14,bold:n<=2 || total || header},
+            alignment:{horizontal,vertical:grid && !header && !total?'top':'center',wrapText:!money,shrinkToFit:money}};
+          if(grid) cell.s.border=border;
+          if(header || total) cell.s.fill={patternType:'solid',fgColor:{rgb:header?'F1F1F1':'FAFAFA'}};
+          if(money && cell.t==='n') cell.z=n===end && c===5 ? '"จ่ายสะสม "#,##0.00' :
+            total ? '#,##0.00' : '#,##0.00;-#,##0.00;'+(c===8?'0.00':'');
+        }
+        return {hpt:n===3?7:n===5?42:n===end+1?18:!grid||header||total?25:
+          5+19*Math.max(lines(r[3],47),lines(r[10],13))};
+      });
       return {name:U.thaiMonthYear(m),ws};
     });
   }
 
-  function exportBook(acc, months, school) {
+  async function exportBook(acc, months, school) {
     if (!window.XLSX) return U.toast('ยังโหลดไลบรารี Excel ไม่สำเร็จ','err');
     Exporter.downloadSheetsA4(`เงินนอกงบ_${acc.name}_${Store.getFY()}_${months.length===1?months[0]:'ทั้งเล่ม'}.xlsx`,
-      bookSheets(acc,months,school),{landscape:true,repeatRows:5});
+      bookSheets(acc,months,school),{...layout,logo:await Exporter.schoolLogo()});
   }
 
   function zipBooks() {
     const months = bookMonths(), school = Store.data().school || {};
     return activeAccounts().map((acc,i)=>({
-        layout:{landscape:true,repeatRows:5},
+        layout,
         name:String(i+1).padStart(2,'0')+' '+acc.name.replace(/[\\/:*?"<>|]/g,'_'),
         sheets:bookSheets(acc,months,school),
         forms:months.map(m=>buildSheet(acc,m,school))

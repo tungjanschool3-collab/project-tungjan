@@ -53,7 +53,47 @@ window.Exporter = (function () {
     downloadSheetsA4(filename, [{ name: sheetName, ws }], { landscape, repeatRows, fitHeight: landscape ? 0 : 1 });
   }
 
-  function sheetsA4Bytes(sheets, { landscape = false, repeatRows = 0, fitHeight = 0 } = {}) {
+  let logoBytes;
+  async function schoolLogo() {
+    if (logoBytes) return logoBytes;
+    const image = new Image();
+    image.src = 'assets/logo.png';
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 180;
+    canvas.getContext('2d').drawImage(image,0,0,180,180);
+    const blob = await new Promise(resolve => canvas.toBlob(resolve,'image/png'));
+    logoBytes = new Uint8Array(await blob.arrayBuffer());
+    return logoBytes;
+  }
+
+  // SheetJS does not write drawings. Attach the same school seal to each monthly tab.
+  function addLogo(bytes, count, logo) {
+    const {unzipSync,zipSync,strFromU8,strToU8} = window.fflate;
+    const files = unzipSync(bytes);
+    const rel = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+    const drawing = 'http://schemas.openxmlformats.org/drawingml/2006/';
+    const relationship = (type,target) => strToU8(`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdSeal" Type="${rel}/${type}" Target="${target}"/></Relationships>`);
+    const types = '[Content_Types].xml';
+    let content = strFromU8(files[types]);
+    files['xl/media/seal.png'] = logo;
+    for(let i=1;i<=count;i++) {
+      const sheet = 'xl/worksheets/sheet'+i+'.xml';
+      files[sheet] = strToU8(strFromU8(files[sheet]).replace('</worksheet>',`<drawing xmlns:r="${rel}" r:id="rIdSeal"/></worksheet>`));
+      files['xl/worksheets/_rels/sheet'+i+'.xml.rels'] = relationship('drawing','../drawings/drawing'+i+'.xml');
+      files['xl/drawings/_rels/drawing'+i+'.xml.rels'] = relationship('image','../media/seal.png');
+      files['xl/drawings/drawing'+i+'.xml'] = strToU8(`<xdr:wsDr xmlns:xdr="${drawing}spreadsheetDrawing" xmlns:a="${drawing}main" xmlns:r="${rel}">
+        <xdr:oneCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>20000</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>10000</xdr:rowOff></xdr:from>
+        <xdr:ext cx="590000" cy="590000"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="1" name="School seal"/><xdr:cNvPicPr/></xdr:nvPicPr>
+        <xdr:blipFill><a:blip r:embed="rIdSeal"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>
+        <xdr:spPr><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>`);
+      content = content.replace('</Types>',`<Override PartName="/xl/drawings/drawing${i}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/></Types>`);
+    }
+    files[types] = strToU8(content.replace('</Types>','<Override PartName="/xl/media/seal.png" ContentType="image/png"/></Types>'));
+    return zipSync(files);
+  }
+
+  function sheetsA4Bytes(sheets, { landscape = false, repeatRows = 0, fitHeight = 0, logo = null } = {}) {
     const wb = XLSX.utils.book_new();
     const names = [];
     sheets.forEach(({name,ws}, i) => {
@@ -75,7 +115,7 @@ window.Exporter = (function () {
       sheet.size = sheet.content.length;
     });
     const bytes = XLSX.CFB.write(zip, { type: 'array', fileType: 'zip', compression: true });
-    return new Uint8Array(bytes);
+    return logo ? addLogo(new Uint8Array(bytes),sheets.length,logo) : new Uint8Array(bytes);
   }
 
   function downloadSheetsA4(filename, sheets, options) {
@@ -89,5 +129,5 @@ window.Exporter = (function () {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  return { download, downloadMulti, downloadA4, downloadSheetsA4, sheetsA4Bytes, sheetFromAOA };
+  return { schoolLogo, download, downloadMulti, downloadA4, downloadSheetsA4, sheetsA4Bytes, sheetFromAOA };
 })();
