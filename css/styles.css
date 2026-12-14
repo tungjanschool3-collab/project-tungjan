@@ -359,8 +359,6 @@ table.reg tr.sum td{font-weight:700;background:#fafafa}
 .daily-balance-table .total td{font-weight:700;border-top:1.5px solid #111}
 .daily-balance-table .contract-deposit-row td:first-child{font-size:13px;line-height:1.2}
 .daily-report-note{font-size:15px;white-space:pre-line;text-align:center;vertical-align:top!important;line-height:1.5!important}
-.daily-note-field{min-width:300px;flex:1}
-.daily-note-field textarea{min-height:74px;resize:vertical}
 .daily-mapping-panel{margin-top:16px}
 .daily-mapping-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:12px}
 .daily-mapping-head h3{margin-bottom:3px}

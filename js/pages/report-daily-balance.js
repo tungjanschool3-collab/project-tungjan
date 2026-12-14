@@ -3,7 +3,6 @@
 // ============================================================
 (function () {
   let reportDate = U.todayISO();
-  let reportNote = '';
   const committeeStatement = 'คณะกรรมการเก็บรักษาเงินได้ตรวจนับเงินสดคงเหลือประจำวันถูกต้อง ตามรายการข้างต้นแล้ว และได้นำเงินสดเก็บรักษาไว้ในตู้นิรภัยเป็นที่เรียบร้อยแล้ว';
 
   function normalize(v) { return String(v || '').toLowerCase().replace(/\s+/g, ''); }
@@ -151,13 +150,7 @@
   }
 
   function reportRows(date) {
-    const rows = groupedRows(rowsAt(date));
-    const noteLines = reportNote.split(/\r?\n/);
-    const other = rows.filter(r => !r.budget);
-    other.forEach((row, index) => {
-      row.note = index === other.length - 1 ? noteLines.slice(index).join('\n') : noteLines[index] || '';
-    });
-    return rows;
+    return groupedRows(rowsAt(date));
   }
 
   function reportNode(date) {
@@ -366,7 +359,6 @@
     const endYear = Store.getFY() - 543;
     const fyStart = `${endYear - 1}-10-01`, fyEnd = `${endYear}-09-30`;
     const toolbar = U.el(`<div class="toolbar no-print"><div class="field"><label>วันที่รายงาน</label><input type="date" id="balanceDate" min="${fyStart}" max="${fyEnd}" value="${reportDate}"></div>
-      <div class="field daily-note-field"><label>หมายเหตุ (พิมพ์แยกบรรทัดได้)</label><textarea id="balanceNote" rows="3" placeholder="เช่น ไม่มีการรับจ่ายเงิน&#10;15 ส.ค. 69&#10;ถึง&#10;27 ส.ค. 69&#10;(ชื่อผู้รับผิดชอบ)"></textarea></div>
       <button class="btn ghost" id="refreshBalance">🔄 คำนวณใหม่</button><div class="spacer"></div>
       <button class="btn print" id="printBalance">🖨️ พิมพ์ A4</button><button class="btn primary" id="pdfBalance">⬇️ ดาวน์โหลด PDF</button></div>`);
     const card = U.el('<div class="card daily-balance-card"></div>');
@@ -484,7 +476,6 @@
       if (next !== reportDate) extras.clear();
       reportDate = next; rebuild();
     };
-    toolbar.querySelector('#balanceNote').oninput = e => { reportNote = e.target.value; rebuild(); };
     toolbar.querySelector('#refreshBalance').onclick = async () => { await App.reload(true); rebuild(); U.toast('ซิงค์และคำนวณยอดใหม่แล้ว'); };
     toolbar.querySelector('#printBalance').onclick = () => output(false);
     toolbar.querySelector('#pdfBalance').onclick = () => output(true);
