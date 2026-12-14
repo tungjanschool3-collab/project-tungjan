@@ -166,14 +166,14 @@
 
   function exportExcel(bills, s) {
     const { aoa, opts } = excelData(bills, s);
-    Exporter.download('ทะเบียนค่าสาธารณูปโภค.xlsx', 'ค่าสาธารณูปโภค', aoa, opts);
+    Exporter.downloadA4('ทะเบียนค่าสาธารณูปโภค.xlsx', 'ค่าสาธารณูปโภค', Exporter.ledgerSheet({aoa,opts},s,'utility'), {landscape:true,repeatRows:3,fitHeight:1});
   }
 
   function zipBooks() {
     const s = Store.data().school || {};
     const data = Store.utilitiesFY();
     const form = buildRegister(data, true);
-    return RegisterZip.formBook('03 ทะเบียนค่าสาธารณูปโภค', 'ค่าสาธารณูปโภค', form, excelData(data, s), true);
+    return RegisterZip.formBook('03 ทะเบียนค่าสาธารณูปโภค', 'ค่าสาธารณูปโภค', form, excelData(data, s), true, 'utility');
   }
 
   App.register('reg-utility', {

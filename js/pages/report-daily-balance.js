@@ -311,10 +311,17 @@
     add([`ตำแหน่ง ผู้อำนวยการ${school.name || 'โรงเรียน'}`], { ...centered, height: 18 });
 
     const ws = Exporter.sheetFromAOA(values, {
-      merges, cols: [36, 11, 15, 15, 15, 19], numCols: [1, 2, 3, 4],
+      merges, cols: [43, 13, 16, 16, 17, 21], numCols: [1, 2, 3, 4],
       font: { name: 'TH Sarabun New', sz: 14 }
     });
-    ws['!rows'] = heights;
+    ws['!registerForm']=true;
+    ws['!rows'] = heights.map((h,i)=>{
+      if (styles[i].table==='body') {
+        const note = String(values[i][5]||'').split(/\r?\n/).reduce((a,t)=>a+Math.max(1,Math.ceil(t.length/19)),0);
+        return {hpt:Math.min(409,4+22*Math.max(note,Math.ceil(values[i][0].length/36)))};
+      }
+      return {hpt:Math.max(23,(h.hpt||0)+4)};
+    });
     const edge = { style: 'thin', color: { rgb: '111111' } };
     values.forEach((cells, row) => cells.forEach((_, col) => {
       const cell = ws[XLSX.utils.encode_cell({ r: row, c: col })];
@@ -323,7 +330,8 @@
       cell.s.font.bold = Boolean(bold);
       cell.s.alignment = {
         horizontal: table && col === 0 ? 'left' : align || (col === 5 ? 'center' : undefined),
-        vertical: 'center', wrapText: true
+        vertical: 'center', wrapText: table!=='body' || col===0 || col===5,
+        shrinkToFit: table==='body' && col>0 && col<5
       };
       if (table) {
         cell.s.border = table === 'section'

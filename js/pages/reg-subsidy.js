@@ -124,14 +124,14 @@
 
   function exportExcel(d, s) {
     const { aoa, opts } = excelData(d, s);
-    Exporter.download('ทะเบียนรับเงินอุดหนุน.xlsx', 'รับเงินอุดหนุน', aoa, opts);
+    Exporter.downloadA4('ทะเบียนรับเงินอุดหนุน.xlsx', 'รับเงินอุดหนุน', Exporter.ledgerSheet({aoa,opts},s,'subsidy'), {landscape:true,repeatRows:3,fitHeight:1});
   }
 
   function zipBooks() {
     const s = Store.data().school || {};
     const data = build();
     const form = buildPrintSheet(data, s);
-    return RegisterZip.formBook('01 ทะเบียนรับเงินอุดหนุน', 'รับเงินอุดหนุน', form, excelData(data, s), true);
+    return RegisterZip.formBook('01 ทะเบียนรับเงินอุดหนุน', 'รับเงินอุดหนุน', form, excelData(data, s), true, 'subsidy');
   }
 
   App.register('reg-subsidy', {

@@ -49,8 +49,8 @@ window.Exporter = (function () {
     XLSX.writeFile(wb, filename, { compression: true });
   }
 
-  function downloadA4(filename, sheetName, ws, { landscape = false, repeatRows = 0 } = {}) {
-    downloadSheetsA4(filename, [{ name: sheetName, ws }], { landscape, repeatRows, fitHeight: landscape ? 0 : 1 });
+  function downloadA4(filename, sheetName, ws, { landscape = false, repeatRows = 0, fitHeight = landscape ? 0 : 1 } = {}) {
+    downloadSheetsA4(filename, [{ name: sheetName, ws }], { landscape, repeatRows, fitHeight });
   }
 
   // The four voucher and three order books share the same seven-column form.
@@ -91,6 +91,51 @@ window.Exporter = (function () {
         }
       }
       return {hpt:n===1?30:n===2?25:head?44:sum?27:n>end?(n===end+1?16:23):Math.min(409,5+22*lines)};
+    });
+    ws['!registerForm']=true;
+    return ws;
+  }
+
+  // One print layout for the standalone and bundled copies of each register.
+  function ledgerSheet({aoa,opts}, school, kind) {
+    const data = aoa.slice();
+    const last = data.length, count = opts.cols.length;
+    const receipt = kind === 'receipts', subsidy = kind === 'subsidy';
+    const cols = receipt ? [16,21,56,19,33] : subsidy ?
+      count===3 ? [30,43,30] : [8,43,...Array(count-2).fill(count===4?30:24)] : [24,17,18,17,18,17,18,20];
+    const merges = [...opts.merges];
+    const starts = receipt ? [0,2,3] : subsidy ?
+      count===3 ? [0,1,2] : [0,Math.max(2,Math.floor(count/3)),Math.max(3,Math.floor(count*2/3))] : [0,3,6];
+    data.push([]);
+    for (const labels of [['ลงชื่อ................ เจ้าหน้าที่การเงิน','ลงชื่อ................ ผู้ตรวจสอบ','ลงชื่อ................ ผู้อำนวยการ'],
+        [school.finance_officer,school.auditor,school.director].map(n=>'('+(n||'')+')')]) {
+      const row = [];
+      starts.forEach((col,i)=>{
+        row[col] = labels[i];
+        const end = (starts[i+1] ?? count)-1;
+        if (end>col) merges.push(XLSX.utils.encode_range({r:data.length,c:col},{r:data.length,c:end}));
+      });
+      data.push(row);
+    }
+    const ws = sheetFromAOA(data,{...opts,cols,merges});
+    const edge = {style:'thin',color:{rgb:'222222'}};
+    ws['!rows'] = data.map((row,i)=>{
+      const n=i+1, grid=n>=3 && n<=last, heading=n===3, total=n===last;
+      let lines=1;
+      row.forEach((v,c)=>{
+        const cell=ws[XLSX.utils.encode_cell({r:i,c})];
+        if (!cell) return;
+        const numeric=opts.numCols.includes(c) && !heading;
+        const wrap=grid && !numeric;
+        const left=receipt ? c===2 || c===4 : subsidy && c===1;
+        cell.s={font:{name:'TH Sarabun New',sz:n===1?17:n>last?13:14,bold:n===1 || heading || total},
+          alignment:{vertical:'center',horizontal:!grid || heading?'center':numeric?'right':left?'left':'center',
+            wrapText:wrap,shrinkToFit:!wrap}};
+        if (grid) cell.s.border={top:edge,bottom:edge,left:edge,right:edge};
+        if (heading || total) cell.s.fill={patternType:'solid',fgColor:{rgb:heading?'F1F1F1':'FAFAFA'}};
+        if (wrap) lines=Math.max(lines,String(v??'').split(/\r?\n/).reduce((a,t)=>a+Math.max(1,Math.ceil(t.length/cols[c])),0));
+      });
+      return {hpt:n===1?32:n===2?8:n>last?(n===last+1?17:25):Math.min(409,Math.max(heading?46:27,22*lines+5))};
     });
     ws['!registerForm']=true;
     return ws;
@@ -173,5 +218,5 @@ window.Exporter = (function () {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  return { registerSheet, schoolLogo, download, downloadMulti, downloadA4, downloadSheetsA4, sheetsA4Bytes, sheetFromAOA };
+  return { ledgerSheet, registerSheet, schoolLogo, download, downloadMulti, downloadA4, downloadSheetsA4, sheetsA4Bytes, sheetFromAOA };
 })();

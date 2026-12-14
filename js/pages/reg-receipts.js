@@ -123,15 +123,15 @@
     const s = Store.data().school || {};
     const rows = rowsOf();
     if (!rows.length) { U.toast('ยังไม่มีข้อมูลรายรับที่ไม่ใช่ดอกเบี้ย', 'err'); return; }
-    Exporter.download(`ทะเบียนคุมใบเสร็จรับเงิน_ปีงบประมาณ_${Store.getFY()}.xlsx`, 'ทะเบียนใบเสร็จ', aoaOf(rows, s),
-      receiptOptions());
+    const ws = Exporter.ledgerSheet({aoa:aoaOf(rows,s),opts:receiptOptions()},s,'receipts');
+    Exporter.downloadA4(`ทะเบียนคุมใบเสร็จรับเงิน_ปีงบประมาณ_${Store.getFY()}.xlsx`, 'ทะเบียนใบเสร็จ', ws, {repeatRows:3});
   }
 
   function zipBooks() {
     const s = Store.data().school || {};
     const data = rowsOf();
     const form = buildSheet(data, s).querySelector('.sheet');
-    return RegisterZip.formBook('02 ทะเบียนใบเสร็จรับเงิน', 'ใบเสร็จรับเงิน', form, { aoa: aoaOf(data, s), opts: receiptOptions() }, false);
+    return RegisterZip.formBook('02 ทะเบียนใบเสร็จรับเงิน', 'ใบเสร็จรับเงิน', form, { aoa: aoaOf(data, s), opts: receiptOptions() }, false, 'receipts');
   }
 
   App.register('reg-receipts', {

@@ -156,7 +156,7 @@
       };
     });
   }
-  function formBook(name, sheetName, form, {aoa, opts}, landscape) {
+  function formBook(name, sheetName, form, data, landscape, kind) {
     const wrap = document.createElement('div');
     form.classList.remove('print-only');
     form.querySelectorAll('.receipt-no-input').forEach(el=>el.remove());
@@ -168,10 +168,8 @@
       footer.remove();
     }
     wrap.appendChild(form);
-    const ws = Exporter.sheetFromAOA(aoa, {...opts, font:{name:'TH Sarabun New',sz:14},
-      wrapCols:opts.cols.map((_,i)=>i)});
-    ws['!rows'] = aoa.map((row,i)=>({hpt:i===2 ? 46 : i===1 ? 8 : 30}));
-    return [{name, layout:{landscape,repeatRows:3}, forms:[wrap], sheets:[{name:sheetName,ws}]}];
+    const ws = Exporter.ledgerSheet(data,Store.data().school||{},kind);
+    return [{name, layout:{landscape,repeatRows:3,fitHeight:1}, forms:[wrap], sheets:[{name:sheetName,ws}]}];
   }
 
   window.RegisterZip = {download,byType,formBook};

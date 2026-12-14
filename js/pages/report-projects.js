@@ -211,11 +211,17 @@
       makeSignerRow(signerNames(school).map(name => `(${name || ''})`))];
     const signerMerges = [data.length - 1, data.length].flatMap(row => [`A${row}:F${row}`, `G${row}:L${row}`, `M${row}:Q${row}`]);
     const ws = Exporter.sheetFromAOA(data, {
-      cols: [5, 30, 24, 15, ...Array(6).fill(11), 15, ...Array(4).fill(11), 15, 10],
+      cols: [6, 44, 24, 16, ...Array(6).fill(12), 16, ...Array(4).fill(12), 16, 10],
       merges: ['A1:Q1', 'A2:Q2', 'A3:Q3', `A${4 + report.length}:C${4 + report.length}`, ...signerMerges],
       numCols: Array.from({ length: 14 }, (_, i) => i + 3), font: { name: 'TH Sarabun New', sz: 14 }
     });
-    ws['!rows'] = [{ hpt: 20 }, { hpt: 22 }, { hpt: 20 }, { hpt: 38 }];
+    ws['!registerForm']=true;
+    ws['!rows'] = data.map((row,i)=>{
+      if (i<4) return {hpt:[24,28,25,52][i]};
+      if (i>=4+report.length) return {hpt:i===4+report.length?16:26};
+      const lines = (v,width) => String(v||'').split(/\r?\n/).reduce((n,t)=>n+Math.max(1,Math.ceil(t.length/width)),0);
+      return {hpt:Math.min(409,5+22*Math.max(lines(row[1],40),lines(row[2],22)))};
+    });
     const edge = { style: 'thin', color: { rgb: '111111' } };
     data.forEach((row, r) => row.forEach((_, c) => {
       const cell = ws[XLSX.utils.encode_cell({ r, c })];
@@ -224,7 +230,7 @@
       cell.s.font.bold = r === 1 || r === 3 || r === 3 + report.length;
       cell.s.alignment = {
         horizontal: r === 0 ? 'right' : !inTable || c === 0 ? 'center' : c < 3 ? 'left' : r === 3 ? 'center' : 'right',
-        vertical: 'center', wrapText: r === 3 || (inTable && c < 3)
+        vertical: 'center', wrapText: r === 3 || (inTable && c < 3), shrinkToFit: r !== 3 && (!inTable || c >= 3)
       };
       if (inTable) cell.s.border = { top: edge, bottom: edge, left: edge, right: edge };
       if (r === 3) cell.s.fill = { patternType: 'solid', fgColor: { rgb: 'F4F5F1' } };
@@ -238,7 +244,7 @@
     form.classList.remove('print-only');
     return [{
       name:'02 รายงานงบโครงการ',
-      layout:{landscape:true,repeatRows:4,report:'projects'},
+      layout:{landscape:true,repeatRows:4,fitHeight:1,report:'projects'},
       sheets:[{name:'งบโครงการ',ws:projectSheet(rs,school)}],
       forms:[form]
     }];
@@ -247,7 +253,7 @@
   function excel(rs, school) {
     const ws = projectSheet(rs,school);
     if (!ws) return;
-    Exporter.downloadA4('รายงานงบโครงการ.xlsx', 'งบโครงการ', ws, { landscape: true, repeatRows: 4 });
+    Exporter.downloadA4('รายงานงบโครงการ.xlsx', 'งบโครงการ', ws, { landscape: true, repeatRows: 4, fitHeight: 1 });
   }
   App.register('report-projects',{zipBooks,bookCount:()=>1,title:'รายงานงบโครงการ',subtitle:'ดูจำนวนเงินและเปอร์เซ็นต์การใช้จ่ายของแต่ละโครงการและกิจกรรมย่อย',render});
 })();
