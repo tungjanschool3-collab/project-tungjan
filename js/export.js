@@ -53,6 +53,49 @@ window.Exporter = (function () {
     downloadSheetsA4(filename, [{ name: sheetName, ws }], { landscape, repeatRows, fitHeight: landscape ? 0 : 1 });
   }
 
+  // The four voucher and three order books share the same seven-column form.
+  function registerSheet(aoa, school, landscape) {
+    const end = aoa.length;
+    const cols = landscape ? [16,18,16,75,19,16,29] : [14,9,8,47,18,19,30];
+    const merges = ['A1:G1','A2:G2','A'+end+':D'+end,'F'+end+':G'+end];
+    const total = aoa[end-1];
+    total[0] = total[3];
+    total[3] = '';
+    const signers = [['เจ้าหน้าที่การเงิน',school.finance_officer],
+      ['ผู้ตรวจสอบ',school.auditor],['ผู้อำนวยการ',school.director]];
+    aoa.push([]);
+    for (const line of [0,1]) {
+      const labels = signers.map(([role,name]) => line ? '('+(name||'')+')' : 'ลงชื่อ.................... '+role);
+      aoa.push([labels[0],'','',labels[1],labels[2],'','']);
+      merges.push('A'+aoa.length+':C'+aoa.length,'E'+aoa.length+':G'+aoa.length);
+    }
+    const ws = sheetFromAOA(aoa,{cols,merges,numCols:[4]});
+    const edge = {style:'thin',color:{rgb:'333333'}};
+    const lengths = landscape ? [13,15,13,75,16,13,24] : [12,8,7,47,16,18,30];
+    ws['!rows'] = aoa.map((row,i) => {
+      const n=i+1, grid=n>=3 && n<=end, head=n===3, sum=n===end;
+      let lines=1;
+      for (let c=0;c<7;c++) {
+        const address=XLSX.utils.encode_cell({r:i,c});
+        const cell=ws[address] || (ws[address]={t:'s',v:''});
+        const numeric=grid && !head && c===4;
+        const wrap=grid && !numeric && !sum && (head || c!==0);
+        const horizontal=numeric?'right':!grid || head || sum || c<3 || c===5?'center':'left';
+        cell.s={font:{name:'TH Sarabun New',sz:n===1?17:n>end?13:14,bold:n<=3 || sum},
+          alignment:{horizontal,vertical:'center',wrapText:wrap,shrinkToFit:!wrap}};
+        if (grid) cell.s.border={top:edge,bottom:edge,left:edge,right:edge};
+        if (head || sum) cell.s.fill={patternType:'solid',fgColor:{rgb:head?'F1F1F1':'FAFAFA'}};
+        if (wrap && !head) {
+          const count=String(row[c]??'').split(/\r?\n/).reduce((a,line)=>a+Math.max(1,Math.ceil(line.length/lengths[c])),0);
+          lines=Math.max(lines,count);
+        }
+      }
+      return {hpt:n===1?30:n===2?25:head?44:sum?27:n>end?(n===end+1?16:23):Math.min(409,5+22*lines)};
+    });
+    ws['!registerForm']=true;
+    return ws;
+  }
+
   let logoBytes;
   async function schoolLogo() {
     if (logoBytes) return logoBytes;
@@ -96,6 +139,7 @@ window.Exporter = (function () {
   function sheetsA4Bytes(sheets, { landscape = false, repeatRows = 0, fitHeight = 0, logo = null, centerPrint = false } = {}) {
     const wb = XLSX.utils.book_new();
     const names = [];
+    if (sheets[0]?.ws['!registerForm']) centerPrint=true;
     sheets.forEach(({name,ws}, i) => {
       ws['!margins'] = { left: 0.35, right: 0.35, top: 0.35, bottom: 0.35, header: 0, footer: 0 };
       XLSX.utils.book_append_sheet(wb, ws, name);
@@ -129,5 +173,5 @@ window.Exporter = (function () {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  return { schoolLogo, download, downloadMulti, downloadA4, downloadSheetsA4, sheetsA4Bytes, sheetFromAOA };
+  return { registerSheet, schoolLogo, download, downloadMulti, downloadA4, downloadSheetsA4, sheetsA4Bytes, sheetFromAOA };
 })();

@@ -70,20 +70,7 @@
       [school.name || ''], headersFor(kind), ...rows,
       ['', '', '', 'รวม '+kind+' · '+rows.length+' รายการ', amount, '', '']
     ];
-    const ws = Exporter.sheetFromAOA(aoa, {cols:[16,19,16,58,19,15,23], numCols:[4],
-      merges:['A1:G1','A2:G2'], font:{name:'TH Sarabun New',sz:14}, wrapCols:[1,2,3,5,6]});
-    ws['!rows'] = aoa.map((r,i) => {
-      const height = Math.max(...[1,2,3,5,6].map((col,j) => String(r[col] || '').split('\n')
-        .reduce((sum,line)=>sum+Math.max(1,Math.ceil(line.length/[14,12,46,12,17][j])),0)));
-      return {hpt: Math.min(409, Math.max(26, height*20+6))};
-    });
-    Object.keys(ws).filter(k=>!k.startsWith('!')).forEach(k=>{
-      const {r,c} = XLSX.utils.decode_cell(k);
-      const cell = ws[k];
-      cell.s.font.bold = r < 3 || r === aoa.length-1;
-      cell.s.alignment = {vertical:'center',wrapText:true,
-        horizontal:r<3 || c<3 ? 'center' : c===4 ? 'right' : 'left'};
-    });
+    const ws = Exporter.registerSheet(aoa, school, true);
     return {name,ws};
   }
 
