@@ -30,7 +30,7 @@
   }
 
   // Split only between rows. Keep totals and signatures together.
-  async function bookPdf(forms, host, check, {landscape,report,paymentVoucher}) {
+  async function bookPdf(forms, host, check, {landscape,report,paymentVoucher,fitHeight}) {
     const innerWidth = landscape ? 281 : 194;
     const innerHeight = landscape ? 194 : 281;
     const options = {margin:8,jsPDF:{unit:'mm',format:'a4',orientation:landscape?'landscape':'portrait'},
@@ -59,6 +59,24 @@
       }
       await Promise.all([...sheet.querySelectorAll('img')].map(img=>img.decode()));
       await document.fonts.ready;
+      // Try the workbook's one-page layout per form before freezing Thai line breaks.
+      // Keep the original pagination for longer data sets at the minimum readable size.
+      const maxHeight = sheet.offsetWidth * (innerHeight-4) / innerWidth;
+      if (fitHeight===1 && sheet.offsetHeight>maxHeight) {
+        const cells = [...table.querySelectorAll('th,td')];
+        const sizes = cells.map(c=>parseFloat(getComputedStyle(c).fontSize));
+        if (offbudget) {
+          const widths = [6,4,3,30,7,6,7,6,8,7,16];
+          table.querySelectorAll('col').forEach((col,i)=>col.style.width=widths[i]+'%');
+        }
+        for (const size of [16,15,14,13,12,11]) {
+          cells.forEach((cell,i)=>Object.assign(cell.style,{
+            fontSize:Math.min(size,sizes[i])+'px',lineHeight:'1.15',
+            paddingBlock:'1px',paddingInline:'1px'
+          }));
+          if (sheet.offsetHeight<=maxHeight-8) break;
+        }
+      }
       freezeLines(sheet);
       const body = sheet.querySelector('tbody');
       const signatures = report==='balance'
@@ -68,7 +86,6 @@
       const totals = rows.splice(report ? -1 : -body.querySelectorAll('tr.sum').length);
       body.replaceChildren();
       signatures.forEach(el=>el.remove());
-      const maxHeight = sheet.offsetWidth * (innerHeight-4) / innerWidth;
       const draw = async () => {
         check();
         const canvas = await html2pdf().set(options).from(sheet).toCanvas().get('canvas');
