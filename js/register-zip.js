@@ -30,7 +30,7 @@
   }
 
   // Split only between rows. Keep totals and signatures together.
-  async function bookPdf(forms, host, check, {landscape,report}) {
+  async function bookPdf(forms, host, check, {landscape,report,paymentVoucher}) {
     const innerWidth = landscape ? 281 : 194;
     const innerHeight = landscape ? 194 : 281;
     const options = {margin:8,jsPDF:{unit:'mm',format:'a4',orientation:landscape?'landscape':'portrait'},
@@ -52,6 +52,7 @@
       table.style.tableLayout='fixed';
       for (const cell of sheet.querySelectorAll('th,td')) {
         cell.style.overflowWrap='anywhere';
+        if (paymentVoucher) Object.assign(cell.style,{lineHeight:'1.2',paddingBlock:'2px'});
         if (!report && cell.classList.contains('num')) {
           Object.assign(cell.style,{whiteSpace:'nowrap',paddingInline:'1px',fontSize:offbudget?'15px':landscape?'16px':'14px'});
         }
@@ -80,6 +81,29 @@
         }
         canvas.width = canvas.height = 0;
       };
+      // Match Excel's 16/14 split when both pages fit. Measure with the full signature block.
+      if (paymentVoucher && rows.length>1) {
+        body.append(...rows,...totals);
+        sheet.append(...signatures);
+        if (sheet.offsetHeight>maxHeight) {
+          const cut = Math.round(rows.length * 8 / 15);
+          body.replaceChildren(...rows.slice(cut),...totals);
+          const fitsLast = sheet.offsetHeight<=maxHeight;
+          signatures.forEach(el=>el.remove());
+          body.replaceChildren(...rows.slice(0,cut));
+          if (fitsLast && sheet.offsetHeight<=maxHeight) {
+            await draw();
+            body.replaceChildren(...rows.slice(cut),...totals);
+            sheet.append(...signatures);
+            await draw();
+            continue;
+          }
+        } else {
+          await draw();
+          continue;
+        }
+        body.replaceChildren();
+      }
       for (const row of rows) {
         body.appendChild(row);
         if (sheet.offsetHeight>maxHeight && body.rows.length>1) {
@@ -150,7 +174,7 @@
       const group = groups.find(g=>g.kind===kind) || {kind,rows:[],amount:0};
       return {
         name:String(i+1).padStart(2,'0')+' '+kind,
-        layout:{landscape,repeatRows:3},
+        layout:{landscape,repeatRows:3,paymentVoucher:!landscape && kind==='บจ'},
         forms:[sheet(group,'',school)],
         sheets:[workbookSheet(group,'',school,kind)]
       };
