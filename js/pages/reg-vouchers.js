@@ -67,7 +67,8 @@
       ['', '', '', 'รวม '+kind+' · '+rows.length+' รายการ', amount, '', '']
     ];
     const ws = Exporter.registerSheet(aoa, school, false);
-    return {name,ws};
+    // Keep the payment register signatures with the totals without shrinking long registers to two pages.
+    return kind === 'บจ' ? {name,ws,fitHeight: Math.max(2, Math.ceil(rows.length / 15))} : {name,ws};
   }
 
   function render(c) {

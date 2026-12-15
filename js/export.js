@@ -194,12 +194,12 @@ window.Exporter = (function () {
     if (names.length) wb.Workbook = { Names: names };
     // The styled XLSX writer supports margins but omits the worksheet's fit-to-page settings.
     const zip = XLSX.CFB.read(new Uint8Array(XLSX.write(wb, { type: 'array', bookType: 'xlsx' })), { type: 'array' });
-    sheets.forEach((_,i) => {
+    sheets.forEach(({fitHeight: pageHeight = fitHeight},i) => {
       const sheet = XLSX.CFB.find(zip, `/xl/worksheets/sheet${i+1}.xml`);
       const original = new TextDecoder().decode(sheet.content);
       const orientation = landscape ? 'landscape' : 'portrait';
       const xml = original.replace(/(<worksheet\b[^>]*>)/, '$1<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>')
-        .replace(/(<pageMargins\b[^>]*\/>)/, `${centerPrint ? '<printOptions horizontalCentered="1"/>' : ''}$1<pageSetup paperSize="9" orientation="${orientation}" fitToWidth="1" fitToHeight="${fitHeight}"/>`);
+        .replace(/(<pageMargins\b[^>]*\/>)/, `${centerPrint ? '<printOptions horizontalCentered="1"/>' : ''}$1<pageSetup paperSize="9" orientation="${orientation}" fitToWidth="1" fitToHeight="${pageHeight}"/>`);
       sheet.content = new TextEncoder().encode(xml);
       sheet.size = sheet.content.length;
     });
