@@ -194,7 +194,7 @@
     return card;
   }
 
-  const widths = [7,6,4,28,8,7,7,7,9,8,9];
+  const widths = [7.5,5,4,19.5,9.5,9.5,9.5,9.5,9.5,9.5,7];
   const layout = {landscape:true,repeatRows:5,fitHeight:1,schoolLogo:true,centerPrint:true};
 
   function buildSheet(acc, m, s) {

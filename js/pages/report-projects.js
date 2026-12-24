@@ -151,7 +151,8 @@
       +'<style>@page{size:A4 portrait;margin:15mm}body{font:12pt "TH Sarabun New","Leelawadee UI",Tahoma,sans-serif;color:#111}'
       +'h1{text-align:center;font-size:18pt}h2{font-size:14pt;break-after:avoid}table{width:100%;border-collapse:collapse;table-layout:fixed}'
       +'thead{display:table-header-group}tr{break-inside:avoid}th,td{border:1px solid #555;padding:6px;text-align:left;vertical-align:top;overflow-wrap:anywhere;white-space:pre-wrap}'
-      +'p{white-space:pre-wrap;overflow-wrap:anywhere}.number{text-align:right}button{float:right}@media print{button{display:none}}</style>'
+      +'p{white-space:pre-wrap;overflow-wrap:anywhere;orphans:2;widows:2}.number{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}button{float:right}'
+      +'body{line-height:1.35;margin:0}h1{margin:0 0 4mm}h2{margin:4mm 0 2mm}p{margin:2mm 0}th,td{padding:3px 6px}thead th{text-align:center;background:#eee}table:first-of-type{break-inside:avoid}@media print{button{display:none}}</style>'
       +'<button type="button" onclick="window.print()">พิมพ์ / บันทึก PDF</button><h1>ใบสรุปผลการดำเนินงานโครงการ</h1>'
       +'<p>โรงเรียน '+esc(data.school||'—')+'<br>ปีงบประมาณ '+data.year+'<br>โครงการ '+esc(data.project)+'</p>'
       +'<h2>สรุปงบประมาณ</h2><table><tbody>'+budgetRows+'</tbody></table>'
@@ -171,21 +172,38 @@
     Exporter.download('ใบสรุปผลโครงการ.xlsx','สรุปผลโครงการ',rows,{cols:[40,42,42],numCols:[1],merges:['A1:C1']});
   }
   function printSheet(rs, school) {
-    const widths = [3, 14, 13, 7.5, ...Array(6).fill(4.35), 7.5, ...Array(4).fill(4.35), 7.5, 4];
+    const wrap = document.createElement('div');
+    wrap.className = 'print-only project-print';
+    if (rs.some(r => r.allocations.some(Boolean))) {
+      wrap.append(projectPage(rs, school, 'การจัดสรรรายรอบ',
+        [0,1,2,3,4,5,6,7,8,9], [3,16,13,11,...Array(6).fill(9.5)]));
+    }
+    const rounds = rs.some(r => r.spentRounds.some(Boolean));
+    wrap.append(rounds
+      ? projectPage(rs, school, 'การใช้จ่ายและยอดคงเหลือ',
+          [0,1,2,3,10,11,12,13,14,15,16], [3,14,12,10,10,9,9,9,9,10,5])
+      : projectPage(rs, school, 'สรุปการใช้จ่าย',
+          [0,1,2,3,10,15,16], [4,24,22,14,14,14,8]));
+    return wrap;
+  }
+
+  function projectPage(rs, school, title, columns, widths) {
     const data = exportRows(rs);
-    return U.el(`<section class="print-only project-report">
+    return U.el(`<section class="project-report">
       <div class="project-report-year">ปีงบประมาณ ${Store.getFY()}</div>
-      <h1>รายงานงบโครงการ</h1><div class="project-report-school">${U.esc(school.name || '')} ${U.esc(school.district || '')} ${school.province ? 'จังหวัด' + U.esc(school.province) : ''}</div>
+      <h1>รายงานงบโครงการ · ${title}</h1><div class="project-report-school">${U.esc(school.name || '')} ${U.esc(school.district || '')} ${school.province ? 'จังหวัด' + U.esc(school.province) : ''}</div>
       <table class="project-report-table">
         <colgroup>${widths.map(width => `<col style="width:${width}%">`).join('')}</colgroup>
-        <thead><tr>${printHeaders.map(label => `<th scope="col">${label.replace('\n', '<br>')}</th>`).join('')}</tr></thead>
+        <thead><tr>${columns.map(col => `<th scope="col">${printHeaders[col].replace('\n', '<br>')}</th>`).join('')}</tr></thead>
         <tbody>${data.map((row, index) => `<tr${index === data.length - 1 ? ' class="project-report-total"' : ''}>${
-          row.map((value, col) => {
+          columns.map((col, pos) => {
+            const value = col === 2 && rs[index]?.activities.length
+              ? rs[index].activities.map(a => a.name).join(' · ') : row[col];
             if (index === data.length - 1 && col < 3) return col === 0 ? '<td colspan="3">รวมทั้งสิ้น</td>' : '';
             if (col < 3 || typeof value !== 'number') return `<td>${U.esc(value)}</td>`;
             const display = money(value);
-            const size = Math.min(11, (widths[col] * 14) / display.length);
-            return `<td class="num" style="font-size:${size.toFixed(2)}pt">${display}</td>`;
+            const size = Math.min(12, (widths[pos] * 16) / display.length);
+            return `<td class="num" style="--amount-size:${size.toFixed(2)}pt">${display}</td>`;
           }).join('')
         }</tr>`).join('')}</tbody>
       </table>
@@ -241,12 +259,11 @@
   function zipBooks() {
     const rs = rows(), school = Store.data().school || {};
     const form = printSheet(rs,school);
-    form.classList.remove('print-only');
     return [{
       name:'02 รายงานงบโครงการ',
       layout:{landscape:true,repeatRows:4,fitHeight:1,report:'projects'},
       sheets:[{name:'งบโครงการ',ws:projectSheet(rs,school)}],
-      forms:[form]
+      forms:Array.from(form.children)
     }];
   }
 

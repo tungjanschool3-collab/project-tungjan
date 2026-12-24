@@ -101,7 +101,7 @@
   function buildRegister(bills, forPrint) {
     const months = fyMonths(Store.getFY());
     const wrap = forPrint
-      ? U.el('<div class="print-only sheet"></div>')
+      ? U.el('<div class="print-only sheet utility-sheet"></div>')
       : U.el('<div class="card no-print"><h3>ทะเบียนคุมค่าสาธารณูปโภค (รายเดือน)</h3><div class="table-wrap"></div></div>');
     if (forPrint) {
       const s = Store.data().school || {};
@@ -109,7 +109,7 @@
         <div class="fy">ปีงบประมาณ ${Store.getFY()}</div>
         <img class="doc-logo" src="assets/logo.png" alt="">
         <div class="t1">ทะเบียนคุมค่าสาธารณูปโภค (ค่าน้ำ / ค่าไฟฟ้า / ค่าโทรศัพท์)</div>
-        <div class="t2">${U.esc(s.name || '')} ${U.esc(s.district || '')} จังหวัด${U.esc(s.province || '')}</div>
+        <div class="t2">${U.esc([s.name,s.district,s.province && 'จังหวัด'+s.province].filter(Boolean).join(' '))}</div>
       </div>`));
     }
     const cls = forPrint ? 'reg' : 'data';
@@ -120,6 +120,16 @@
         <tr><th rowspan="2" style="width:130px">เดือน</th>${typeHead}<th rowspan="2" class="num">รวม (บาท)</th></tr>
         <tr>${subHead}</tr>
       </thead><tbody></tbody><tfoot></tfoot></table>`);
+    if (forPrint) {
+      const columns = document.createElement('colgroup');
+      for (const width of [14, ...TYPES.flatMap(() => [10, 13.5]), 15.5]) {
+        const col = document.createElement('col');
+        col.style.width = width + '%';
+        columns.appendChild(col);
+      }
+      table.prepend(columns);
+      table.querySelector('th').style.removeProperty('width');
+    }
     const tb = table.querySelector('tbody');
     const tot = {}; TYPES.forEach(t => tot[t.v] = { units: 0, amount: 0 }); let grand = 0;
     months.forEach(ym => {

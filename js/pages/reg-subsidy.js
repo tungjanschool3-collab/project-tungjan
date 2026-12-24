@@ -43,7 +43,7 @@
     c.appendChild(tools);
 
     c.appendChild(buildScreen(d));
-    c.appendChild(buildPrintSheet(d, s));
+    c.append(...printSheets(d, s));
   }
 
   // ----- ตารางบนจอ -----
@@ -73,18 +73,28 @@
   }
 
   // ----- แผ่นพิมพ์ A4 -----
-  function buildPrintSheet(d, s) {
-    const sheet = U.el('<div class="print-only sheet"></div>');
+  function printSheets(d, s) {
+    const count = Math.max(1, Math.ceil(d.cols.length / 6));
+    return Array.from({length: count}, (_, i) => {
+      const start = Math.round(i * d.cols.length / count);
+      const end = Math.round((i + 1) * d.cols.length / count);
+      return buildPrintSheet({...d, cols:d.cols.slice(start, end)}, s, i + 1, count);
+    });
+  }
+
+  function buildPrintSheet(d, s, part, count) {
+    const sheet = U.el('<div class="print-only sheet subsidy-sheet"></div>');
     sheet.appendChild(U.el(`<div class="doc-head">
       <div class="fy">ปีงบประมาณ ${Store.getFY()}</div>
       <img class="doc-logo" src="assets/logo.png" alt="">
       <div class="t1">ทะเบียนคุมการรับเงินอุดหนุน (รายงวด)</div>
-      <div class="t2">${U.esc(s.name || '')} ${U.esc(s.district || '')} จังหวัด${U.esc(s.province || '')}</div>
+      <div class="t2">${U.esc([s.name,s.district,s.province && 'จังหวัด'+s.province].filter(Boolean).join(' '))}</div>
+      ${count > 1 ? '<div class="subsidy-part">ชุดงวดที่ '+part+' จาก '+count+' · ยอดรวมทุกงวดแสดงซ้ำทุกชุด</div>' : ''}
     </div>`));
-    const head = ['<th style="width:6%">ที่</th><th>ประเภท (บัญชี)</th>']
+    const head = ['<th style="width:4%">ที่</th><th style="width:'+ (d.cols.length ? Math.min(40, 82 - 10.5*d.cols.length) : 82) +'%">ประเภท (บัญชี)</th>']
       .concat(d.cols.map(col => `<th>${U.esc(col.label)}${col.key !== '_none' && d.roundDate[col.key] ? '<br>' + U.esc(U.thaiDate(d.roundDate[col.key])) : ''}</th>`))
-      .concat(['<th>รวม</th>']).join('');
-    const table = U.el(`<table class="reg"><thead><tr>${head}</tr></thead><tbody></tbody></table>`);
+      .concat(['<th style="width:14%">รวมทุกงวด</th>']).join('');
+    const table = U.el(`<table class="reg subsidy-reg"><thead><tr>${head}</tr></thead><tbody></tbody></table>`);
     const tb = table.querySelector('tbody');
     const colTotals = {}; d.cols.forEach(col => colTotals[col.key] = 0);
     let grand = 0;
@@ -130,8 +140,15 @@
   function zipBooks() {
     const s = Store.data().school || {};
     const data = build();
-    const form = buildPrintSheet(data, s);
-    return RegisterZip.formBook('01 ทะเบียนรับเงินอุดหนุน', 'รับเงินอุดหนุน', form, excelData(data, s), true, 'subsidy');
+    const forms = printSheets(data, s);
+    const books = RegisterZip.formBook('01 ทะเบียนรับเงินอุดหนุน', 'รับเงินอุดหนุน', forms[0], excelData(data, s), true, 'subsidy');
+    for (const sheet of forms.slice(1)) {
+      sheet.classList.remove('print-only');
+      const wrap = document.createElement('div');
+      wrap.appendChild(sheet);
+      books[0].forms.push(wrap);
+    }
+    return books;
   }
 
   App.register('reg-subsidy', {

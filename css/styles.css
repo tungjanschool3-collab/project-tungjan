@@ -305,6 +305,10 @@ table.reg tr.sum td{font-weight:700;background:#fafafa}
 .receipt-sheet .receipt-reg .receipt-date{font-size:13px}
 .receipt-sheet .sign-row{font-size:15px}
 .receipt-sheet .receipt-reg .receipt-no-cell{padding:3px}
+.receipt-sheet .receipt-reg td.num{white-space:nowrap}
+.receipt-sheet .receipt-print-value{overflow-wrap:anywhere}
+.receipt-sheet .doc-head{padding-inline:15%;overflow-wrap:anywhere}
+.receipt-sheet .sign-row .s{white-space:normal;overflow-wrap:anywhere}
 .receipt-no-input{width:100%;min-width:0;padding:6px 8px;border:1px solid #b8c2d1;border-radius:6px;text-align:center;font:inherit;background:#fff}
 .receipt-no-input:focus{outline:2px solid #2f67d8;outline-offset:1px;border-color:#2f67d8}
 .receipt-print-value{display:none;text-align:center;white-space:pre-wrap}
@@ -322,6 +326,45 @@ table.reg tr.sum td{font-weight:700;background:#fafafa}
 .orders-sheet .sign-row,.offbudget-sheet .sign-row{font-size:15px}
 
 .print-only{display:none}
+.assessment-heading{display:none}
+.utility-sheet .doc-head{padding:0 16%;min-height:61px;line-height:1.3;margin-bottom:12px;overflow-wrap:anywhere}
+.utility-sheet .doc-head .doc-logo{width:60px;height:60px}
+.utility-sheet .doc-head .fy{font-size:17px}
+.utility-sheet .doc-head .t1{font-size:22px}
+.utility-sheet .doc-head .t2{font-size:19px}
+.utility-sheet table.reg{table-layout:fixed;width:99.5%;margin:auto}
+.utility-sheet table.reg :is(th,td){font-size:18px;vertical-align:middle;line-height:1.2;padding:5px 6px;color:#111}
+.utility-sheet table.reg th{text-align:center}
+.utility-sheet table.reg td.num{white-space:nowrap;padding-inline:4px!important}
+.utility-sheet table.reg tr.sum td{border-top:2px solid #111;padding-block:7px}
+.utility-sheet .sign-row{display:grid;grid-template-columns:repeat(3,1fr);font-size:17px;line-height:1.35;margin-top:36px}
+.utility-sheet .sign-row .s{white-space:normal;overflow-wrap:anywhere}
+@media print{
+  .utility-sheet table.reg :is(th,td){font-size:18px!important}
+  .utility-sheet thead{display:table-header-group}
+  .utility-sheet tfoot{display:table-row-group;break-before:avoid}
+  .utility-sheet tr,.utility-sheet .sign-row{break-inside:avoid}
+  .utility-sheet table,.utility-sheet .doc-head{break-after:avoid}
+  .utility-sheet .sign-row{break-before:avoid}
+}
+.subsidy-sheet .doc-head{padding:0 15%;line-height:1.22;min-height:60px}
+.subsidy-sheet .doc-head .doc-logo{width:56px;height:56px}
+.subsidy-sheet .doc-head .fy,.subsidy-sheet .subsidy-part{font-size:16px}
+.subsidy-sheet .doc-head .t1{font-size:21px}
+.subsidy-sheet .doc-head .t2{font-size:18px}
+.subsidy-sheet .subsidy-reg{table-layout:fixed;width:99.8%;margin:auto}
+.subsidy-sheet .subsidy-reg :is(th,td){font-size:16px;line-height:1.2;vertical-align:middle;overflow-wrap:anywhere;padding:5px 3px;color:#111}
+.subsidy-sheet .subsidy-reg td.num{white-space:nowrap;padding-inline:2px}
+.subsidy-sheet .sign-row{font-size:16px}
+.subsidy-sheet .sign-row .s{white-space:normal;overflow-wrap:anywhere}
+@media print{
+  .subsidy-sheet + .subsidy-sheet{break-before:page}
+  .subsidy-sheet .subsidy-reg :is(th,td){font-size:16px!important}
+  .subsidy-reg thead{display:table-header-group}
+  .subsidy-reg tr,.subsidy-sheet .sign-row{break-inside:avoid}
+  .subsidy-reg tr.sum,.subsidy-sheet .sign-row{break-before:avoid}
+  .subsidy-sheet .doc-head,.subsidy-reg,.subsidy-reg tbody tr:nth-last-child(2){break-after:avoid}
+}
 @font-face{font-family:'TH Sarabun New';src:url('../assets/fonts/THSarabunNew.ttf') format('truetype');font-weight:400;font-display:swap}
 @font-face{font-family:'TH Sarabun New';src:url('../assets/fonts/THSarabunNew%20Bold.ttf') format('truetype');font-weight:700;font-display:swap}
 @media print{
@@ -330,7 +373,14 @@ table.reg tr.sum td{font-weight:700;background:#fafafa}
 /* The same project form is also rendered offscreen for the ZIP. */
 @media all{
   .project-report{page:projectBudget;width:100%;font:12pt 'TH Sarabun New',Tahoma,sans-serif;color:#111}
+  .project-print{page:projectBudget}
+  .project-report + .project-report{break-before:page}
   .project-report-year{text-align:right}
+  .project-report .project-report-table :is(th,td){font-size:12pt!important;vertical-align:middle}
+  .project-report .project-report-table td.num{font-size:var(--amount-size,12pt)!important}
+  .project-report-table,.project-report-table tbody tr:nth-last-child(2){break-after:avoid}
+  .project-report-total,.project-report-signers{break-before:avoid}
+  .project-report-signers>div{overflow-wrap:anywhere}
   .project-report h1,.project-report-school{text-align:center;margin:0}
   .project-report h1{font-size:17pt}
   .project-report-school{margin-bottom:3mm}
@@ -355,7 +405,9 @@ table.reg tr.sum td{font-weight:700;background:#fafafa}
 .daily-balance-table th{text-align:center;font-weight:700;background:#f6f7f3}
 .daily-balance-table th:first-child,.daily-balance-table td:first-child{text-align:left}
 .daily-balance-table .section td{font-weight:700;background:#f4f5f1}
-.daily-balance-table .num{text-align:right;font-variant-numeric:tabular-nums}
+.daily-balance-table .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;padding-inline:2px}
+.daily-balance-table td.large-amount{font-size:13px!important}
+.daily-balance-page .daily-balance-signatures{overflow-wrap:anywhere}
 .daily-balance-table .total td{font-weight:700;border-top:1.5px solid #111}
 .daily-balance-table .contract-deposit-row td:first-child{font-size:13px;line-height:1.2}
 .daily-report-note{font-size:15px;white-space:pre-line;text-align:center;vertical-align:top!important;line-height:1.5!important}
@@ -401,7 +453,17 @@ table.reg tr.sum td{font-weight:700;background:#fafafa}
   .activity-summary-page{break-before:page;page-break-before:always}
   .daily-print-sheet{page:dailyPortrait}
   .voucher-sheet{page:voucherPortrait}
-  .receipt-sheet{page:voucherPortrait}
+  .card:has(>.receipt-sheet),.receipt-sheet{page:voucherPortrait}
+  .receipt-sheet .doc-head{break-after:avoid;min-height:58px;line-height:1.25}
+  .receipt-sheet .doc-head .doc-logo{width:55px;height:55px}
+  .receipt-sheet .receipt-reg{break-after:avoid}
+  .receipt-sheet .receipt-reg thead{display:table-header-group}
+  .receipt-sheet .receipt-reg tr,.receipt-sheet .sign-row{break-inside:avoid}
+  .receipt-sheet .receipt-reg tr.sum,.receipt-sheet .sign-row{break-before:avoid}
+  .receipt-sheet .receipt-reg tbody tr:nth-last-child(2){break-after:avoid}
+  .receipt-sheet .receipt-reg :is(th,td),.receipt-sheet .receipt-print-value{font-size:15px!important;line-height:1.2;padding:3px;vertical-align:middle;color:#111}
+  .receipt-sheet .receipt-reg .receipt-print-value{padding:0}
+  .receipt-sheet .sign-row{display:grid;grid-template-columns:repeat(3,1fr);margin-top:28px}
   .voucher-sheet,.voucher-sheet .voucher-reg,.voucher-sheet .voucher-reg th,.voucher-sheet .voucher-reg td{font-size:14px}
   .voucher-sheet .voucher-reg th.voucher-doc-type{font-size:12px;font-weight:400;text-align:center;vertical-align:middle}
   .voucher-sheet .voucher-reg .voucher-date{font-size:13px}
@@ -423,15 +485,49 @@ table.reg tr.sum td{font-weight:700;background:#fafafa}
   .orders-sheet .doc-head .fy,.offbudget-sheet .doc-head .fy{font-size:14px}
   .orders-sheet .doc-head .t1,.orders-sheet .doc-head .t2,
   .offbudget-sheet .doc-head .t1,.offbudget-sheet .doc-head .t2{font-size:16px}
-  .daily-print-sheet .daily-print-table{font-size:16pt}
-  .daily-print-sheet .daily-print-table th:nth-child(3),.daily-print-sheet .daily-print-table td:nth-child(3){font-size:14px}
+  .daily-print-sheet .doc-head{padding:0 15%;line-height:1.25;break-after:avoid}
+  .daily-print-sheet .doc-logo{width:56px;height:56px}
+  .daily-print-sheet .doc-head .fy{font-size:14px}
+  .daily-print-sheet .doc-head .t1{font-size:21px}
+  .daily-print-sheet .doc-head .t2,.daily-print-sheet .doc-head .t3{font-size:17px}
+  .daily-print-sheet .daily-print-table{width:99.8%;margin:auto;break-after:avoid}
+  .daily-print-table thead{display:table-header-group}
+  .daily-print-table tr,.daily-print-sheet .sign-row{break-inside:avoid}
+  .daily-print-table tr.sum,.daily-print-sheet .sign-row{break-before:avoid}
+  .daily-print-sheet .daily-print-table :is(th,td){font-size:14px!important;line-height:1.22;padding:3px 2px;vertical-align:middle;color:#111}
+  .daily-print-sheet .daily-print-table td.num{white-space:nowrap;padding-inline:1px}
+  .daily-print-sheet .sign-row{display:grid;grid-template-columns:repeat(3,1fr);margin-top:28px;font-size:15px}
+  .daily-print-sheet .sign-row .s{white-space:normal;overflow-wrap:anywhere}
   body:has(.daily-balance-card,.assessment-2544){page:dailyPortrait}
-  .daily-balance-page{width:190mm;max-width:190mm;padding:0!important}
-  .assessment-2544 table.reg{font-size:11pt}
-  .assessment-2544 table.reg td,.assessment-2544 table.reg th{font-size:inherit;white-space:normal}
+  .daily-balance-page{width:100%;max-width:190mm;padding:0 1mm!important}
+  .daily-balance-page .daily-balance-table :is(td,th){font-size:15px!important;color:#111}
+  .daily-balance-page .daily-balance-table td.large-amount{font-size:13px!important}
+  .daily-balance-table thead{display:table-header-group}
+  .daily-balance-table tr,.daily-balance-words{break-inside:avoid}
+  .daily-balance-table .section,.daily-balance-table,.daily-balance-words{break-after:avoid}
+  .daily-balance-table .total,.daily-balance-words,.daily-balance-signatures{break-before:avoid}
+  .assessment-2544{font:13pt/1.23 'TH Sarabun New',Tahoma,sans-serif;color:#111}
+  .assessment-2544 h2,.assessment-2544 [data-school],.assessment-2544 [data-meta]{text-align:center;margin:0 0 1mm}
+  .assessment-2544 h2{font-size:17pt}
+  .assessment-2544 table.reg{width:99.5%;margin:3mm auto 0;table-layout:fixed;font-family:inherit}
+  .assessment-2544 col:first-child{width:7%}
+  .assessment-2544 col:nth-child(2){width:47%}
+  .assessment-2544 col:nth-child(3),.assessment-2544 col:nth-child(4){width:10%}
+  .assessment-2544 col:last-child{width:26%}
+  .assessment-2544 table.reg :is(td,th),.assessment-2544 table.reg span{font-size:13pt!important;line-height:1.2;overflow-wrap:anywhere}
+  .assessment-2544 table.reg :is(td,th){padding:3px 5px;vertical-align:middle}
+  .assessment-2544 table.reg tbody td:is(:first-child,:nth-child(3),:nth-child(4)){text-align:center}
+  .assessment-2544 table.reg tbody td:last-child{vertical-align:top}
+  .assessment-2544 h3{display:none}
+  .assessment-2544 .assessment-heading{display:table-row}
+  .assessment-2544 table.reg .assessment-heading th{text-align:left;background:#fff!important;font-size:14pt!important}
   .assessment-2544 thead{display:table-header-group}
-  .assessment-2544 h3{break-after:avoid}
-  .assessment-2544 tr,.assessment-signatures{break-inside:avoid}
+  .assessment-2544 tr,.assessment-end{break-inside:avoid}
+  .assessment-end{break-before:avoid}
+  .assessment-2544 [data-result]{text-align:center;font-weight:700;margin:3mm 0}
+  .assessment-2544 .assessment-signatures{display:grid;grid-template-columns:1fr 1fr;gap:9mm 5mm;text-align:center;padding-top:6mm}
+  .assessment-signatures p{margin:0}
+  .assessment-signatures p:last-child{grid-column:1/-1}
   .daily-balance-page .report-org,.daily-balance-page .report-title,.daily-balance-page .report-date{font-size:18px}
   .daily-balance-page .report-fy{font-size:15px}
   .daily-balance-table{font-size:15px}
@@ -458,6 +554,15 @@ table.reg tr.sum td{font-weight:700;background:#fafafa}
 @media print{
   .voucher-card{page:voucherPortrait;overflow:visible}
   .voucher-card + .voucher-card{break-before:page}
+  /* Reserve space for Thai headings and grouped amounts on portrait A4. */
+  .voucher-card .voucher-reg col:nth-child(2){width:8%!important}
+  .voucher-card .voucher-reg col:nth-child(3){width:7%!important}
+  .voucher-card .voucher-reg col:nth-child(4){width:29%!important}
+  .voucher-card .voucher-reg col:nth-child(5){width:19%!important}
+  .voucher-card .voucher-reg col:nth-child(7){width:14%!important}
+  .voucher-card .voucher-reg th,.voucher-card .voucher-reg td{font-size:14px!important;color:#111;overflow-wrap:anywhere}
+  .voucher-card .voucher-reg th{padding:4px 2px;line-height:1.25}
+  .voucher-card .voucher-reg td.num{font-variant-numeric:tabular-nums}
   .voucher-card .voucher-reg td{line-height:1.18;padding:2px 4px}
   .voucher-reg thead{display:table-header-group}
   .voucher-reg tr,.voucher-card .sign-row{break-inside:avoid}
@@ -475,6 +580,18 @@ table.reg tr.sum td{font-weight:700;background:#fafafa}
   @page orderLandscape{size:A4 landscape;margin:9mm}
   .order-card,.order-sheet{page:orderLandscape;overflow:visible}
   .order-card + .order-card{break-before:page}
+  .order-sheet .doc-head{padding:0 15%;min-height:60px;line-height:1.3}
+  .order-sheet .doc-head .doc-logo{width:58px;height:58px}
+  .order-sheet .doc-head .fy{font-size:16px}
+  .order-card .order-reg col:nth-child(1){width:9%!important}
+  .order-card .order-reg col:nth-child(2){width:12%!important}
+  .order-card .order-reg col:nth-child(3){width:9%!important}
+  .order-card .order-reg col:nth-child(4){width:32%!important}
+  .order-card .order-reg col:nth-child(5){width:15%!important}
+  .order-card .order-reg col:nth-child(6){width:8%!important}
+  .order-card .order-reg th,.order-card .order-reg td{font-size:12pt!important;color:#111;line-height:1.18;padding:2px 4px}
+  .order-card .order-reg th,.order-card .order-reg tr.sum td{padding-block:5px}
+  .order-card .order-reg tr.sum,.order-card .sign-row{break-before:avoid}
   .order-reg thead{display:table-header-group}
   .order-reg tr,.order-card .sign-row{break-inside:avoid}
   .order-reg tr.sum,.order-card .sign-row{break-before:avoid}
@@ -499,6 +616,12 @@ table.reg tr.sum td{font-weight:700;background:#fafafa}
   @page offbudgetLandscape{size:A4 landscape;margin:8mm}
   body:has(.account-book),.account-book{page:offbudgetLandscape}
   .account-book .offbudget-sheet{width:100%;min-width:0}
+  .account-book>.card{overflow:visible;border-radius:0}
+  .account-book .offbudget-reg th,.account-book .offbudget-reg td{font-size:15px!important;color:#111;padding:2px 3px;vertical-align:middle}
+  .account-book .offbudget-reg td.num,.account-book .offbudget-reg .offbudget-date,.account-book .offbudget-reg th.offbudget-doc-type{font-size:14px!important;padding-inline:1px}
+  .account-book .offbudget-reg tr.sum td{padding-block:4px}
+  .account-book .offbudget-reg tr:first-child.sum{break-after:avoid}
+  .account-book .offbudget-reg{width:99.8%;margin:auto}
   .offbudget-sheet thead{display:table-header-group}
 }
 .offbudget-sheet table.reg th.offbudget-doc-type{white-space:nowrap;padding-inline:0;font-size:13px}

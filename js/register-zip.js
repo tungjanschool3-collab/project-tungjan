@@ -62,13 +62,9 @@
       // Try the workbook's one-page layout per form before freezing Thai line breaks.
       // Keep the original pagination for longer data sets at the minimum readable size.
       const maxHeight = sheet.offsetWidth * (innerHeight-4) / innerWidth;
-      if (fitHeight===1 && sheet.offsetHeight>maxHeight) {
+      if (fitHeight===1 && !sheet.classList.contains('receipt-sheet') && sheet.offsetHeight>maxHeight) {
         const cells = [...table.querySelectorAll('th,td')];
         const sizes = cells.map(c=>parseFloat(getComputedStyle(c).fontSize));
-        if (offbudget) {
-          const widths = [6,4,3,30,7,6,7,6,8,7,16];
-          table.querySelectorAll('col').forEach((col,i)=>col.style.width=widths[i]+'%');
-        }
         for (const size of [16,15,14,13,12,11]) {
           cells.forEach((cell,i)=>Object.assign(cell.style,{
             fontSize:Math.min(size,sizes[i])+'px',lineHeight:'1.15',
@@ -213,5 +209,16 @@
     return [{name, layout:{landscape,repeatRows:3,fitHeight:1}, forms:[wrap], sheets:[{name:sheetName,ws}]}];
   }
 
-  window.RegisterZip = {download,byType,formBook};
+  async function balancePdf(node) {
+    const host = U.el('<div aria-hidden="true" style="position:fixed;left:-5000px;top:0;width:194mm;pointer-events:none"></div>');
+    const sheet = node.cloneNode(true);
+    sheet.removeAttribute('id');
+    document.body.appendChild(host);
+    try {
+      return await bookPdf([sheet],host,()=>{}, {landscape:false,report:'balance'});
+    } finally {
+      host.remove();
+    }
+  }
+  window.RegisterZip = {download,byType,formBook,balancePdf};
 })();

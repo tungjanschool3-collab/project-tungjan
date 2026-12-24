@@ -302,20 +302,21 @@
     sheet.appendChild(U.el(`<div class="doc-head">
       <div class="fy">ปีงบประมาณ ${Store.getFY()}</div><img class="doc-logo" src="assets/logo.png" alt="">
       <div class="t1">การรับ – จ่ายเงิน</div>
-      <div class="t2">${U.esc(s.name || '')} ${U.esc(s.district || '')} จังหวัด${U.esc(s.province || '')}</div>
+      <div class="t2">${U.esc([s.name,s.district,s.province && "จังหวัด"+s.province].filter(Boolean).join(" "))}</div>
+      <div class="t3">ประจำเดือน ${U.esc(U.thaiMonthYear(m))}</div>
     </div>`));
     const table = U.el(`<table class="reg daily-print-table"><thead><tr>
-      <th style="width:13%">วัน เดือน ปี</th><th style="width:6%">ที่</th><th style="width:38%">รายการ/โครงการ/กิจกรรม</th>
-      <th style="width:11%">รายจ่าย</th><th style="width:11%">รายรับ</th><th style="width:11%">รวม</th><th style="width:11%">บัญชี</th>
+      <th style="width:10%">วัน เดือน ปี</th><th style="width:4%">ที่</th><th style="width:29%">รายการ/โครงการ/กิจกรรม</th>
+      <th style="width:15%">รายจ่าย</th><th style="width:15%">รายรับ</th><th style="width:15%">รวม</th><th style="width:12%">บัญชี</th>
     </tr></thead><tbody></tbody></table>`);
     const tb = table.querySelector('tbody');
-    let last = null, i = 0, tIn = 0, tOut = 0;
+    let i = 0, tIn = 0, tOut = 0;
     rows.forEach(t => {
       const acc = Store.accountById(t.account_id);
-      const showDate = t.txn_date !== last; last = t.txn_date; i++;
+      i++;
       tIn += Number(t.amount_in || 0); tOut += Number(t.amount_out || 0);
       tb.appendChild(U.el(`<tr>
-        <td class="c">${showDate ? U.esc(U.thaiDate(t.txn_date)) : ''}</td>
+        <td class="c">${U.esc(U.thaiDate(t.txn_date))}</td>
         <td class="c">${i}</td>
         <td class="item-project-activity">${U.esc(U.itemText(t))}</td>
         <td class="num">${U.money0(t.amount_out)}</td>

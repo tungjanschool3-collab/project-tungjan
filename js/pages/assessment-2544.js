@@ -16,9 +16,9 @@
       +'<div class="toolbar"><label>ประเมิน ณ วันที่ <input type="date" name="date" required></label>'
       +'<label>จำนวนนักเรียน <input type="number" name="students" min="0" step="1"></label></div>'
       +'<p class="no-print">บันทึกร่างไว้ในเบราว์เซอร์นี้ แยกตามโรงเรียนและปีงบประมาณ · <a href="'+guide+'" target="_blank" rel="noopener">คู่มือ สพฐ.</a></p>'
-      +'<p class="print-only" data-meta></p><div data-sections></div><p data-result aria-live="polite"></p>'
+      +'<p class="print-only" data-meta></p><div data-sections></div><div class="assessment-end"><p data-result aria-live="polite"></p>'
       +'<div class="print-only assessment-signatures"><p>ลงชื่อ ................................ ผู้ประเมิน</p><p>ลงชื่อ ................................ ผู้ประเมิน</p><p>ลงชื่อ ................................ ผู้อำนวยการสถานศึกษา</p></div>'
-      +'<div class="toolbar no-print"><button type="submit" class="btn primary">บันทึกร่าง</button>'
+      +'</div><div class="toolbar no-print"><button type="submit" class="btn primary">บันทึกร่าง</button>'
       +'<button type="button" data-print class="btn print">พิมพ์ / PDF</button><button type="button" data-excel class="btn excel">Excel</button></div></form>');
     form.querySelector('[data-school]').textContent = [school.name,school.office,'ปีงบประมาณ '+year].filter(Boolean).join(' · ');
     const date = form.elements.namedItem('date'), students = form.elements.namedItem('students');
@@ -28,7 +28,10 @@
     students.value = saved.students ?? '';
     const fields = [];
     sections.forEach((name,index) => {
-      const section = U.el('<section><h3>'+ (index+1) +'. '+name+'</h3><table class="reg"><thead><tr>'
+      const heading = (index+1) + '. ' + name;
+      const section = U.el('<section><h3>'+heading+'</h3><table class="reg">'
+        +'<colgroup><col><col><col><col><col></colgroup><thead>'
+        +'<tr class="assessment-heading"><th colspan="5">'+heading+'</th></tr><tr>'
         +headers.map(label=>'<th scope="col">'+label+'</th>').join('')
         +'</tr></thead><tbody></tbody></table></section>');
       for (const [id,label,max,allowNA] of ASSESSMENT_2544_ITEMS.filter(item=>item[0].split('.')[0]===String(index+1))) {
@@ -66,7 +69,7 @@
         row.cells[3].querySelector('span').textContent=data.rows[i][3]===''?'—':data.rows[i][3];
         row.cells[4].querySelector('span').textContent=data.rows[i][4]||'—';
       });
-      form.querySelector('[data-meta]').textContent='ประเมิน ณ วันที่ '+date.value+' · จำนวนนักเรียน '+(students.value||'—');
+      form.querySelector('[data-meta]').textContent='ประเมิน ณ วันที่ '+U.thaiDate(date.value,{full:true,fullYear:true})+' · จำนวนนักเรียน '+(students.value||'—')+' คน';
       form.querySelector('[data-result]').textContent='คะแนนที่บันทึก '+data.total+' / 100 · '+data.level
         +(data.pending?' · ยังไม่ให้คะแนน '+data.pending+' ข้อ':'')+(data.na?' · N/A '+data.na+' ข้อ':'');
       return data;

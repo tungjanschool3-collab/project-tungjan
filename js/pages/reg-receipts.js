@@ -57,10 +57,11 @@
     sheet.appendChild(U.el(`<div class="doc-head">
       <div class="fy">ปีงบประมาณ ${Store.getFY()}</div><img class="doc-logo" src="assets/logo.png" alt="">
       <div class="t1">ทะเบียนคุมใบเสร็จรับเงิน</div>
-      <div class="t2">${U.esc(s.name || '')} ${U.esc(s.district || '')} จังหวัด${U.esc(s.province || '')} ${U.esc(s.office || '')}</div>
+      <div class="t2">${U.esc([s.name,s.district,s.province && 'จังหวัด'+s.province].filter(Boolean).join(' '))}</div>
+      <div class="t2">${U.esc(s.office || '')}</div>
     </div>`));
     const table = U.el(`<table class="reg receipt-reg"><colgroup>
-      <col style="width:14%"><col style="width:18%"><col style="width:41%"><col style="width:14%"><col style="width:13%">
+      <col style="width:11%"><col style="width:19%"><col style="width:39%"><col style="width:18%"><col style="width:13%">
       </colgroup><thead><tr><th>วัน เดือน ปี</th><th>เลขที่ใบเสร็จรับเงิน</th><th>รายการ</th><th>จำนวนเงิน</th><th>หมายเหตุ</th></tr></thead><tbody></tbody></table>`);
     const tb = table.querySelector('tbody');
     let total = 0;

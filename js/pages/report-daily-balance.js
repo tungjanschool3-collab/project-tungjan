@@ -160,7 +160,7 @@
         <div class="report-org">ส่วนราชการ ${U.esc(s.name || '')}</div>
         <div class="report-title">รายงานเงินคงเหลือประจำวัน</div>
         <div class="report-date">ประจำวันที่ ${U.esc(U.thaiDate(date, { full: true, fullYear: true }))}</div></div>
-    <table class="daily-balance-table"><colgroup>${[33, 10, 14, 13, 13, 17].map(width => `<col style="width:${width}%">`).join('')}</colgroup>
+    <table class="daily-balance-table"><colgroup>${[26, 14, 15, 14, 16, 15].map(width => `<col style="width:${width}%">`).join('')}</colgroup>
       <thead><tr><th>ประเภท</th><th>เงินสด</th><th>เงินฝาก<br>ธนาคาร</th>
         <th>เงินฝาก<br>ส่วนราชการ<br>ผู้เบิก</th><th>รวม</th><th>หมายเหตุ</th></tr></thead><tbody></tbody></table>
       <div class="daily-balance-words"><b>รวมเป็นเงิน</b>&nbsp;&nbsp; (${U.esc(thaiBahtText(grand.total))})</div>
@@ -185,6 +185,9 @@
     });
     body.appendChild(U.el(`<tr class="total"><td class="c">รวมเป็นเงิน</td><td class="num">${U.money(grand.cash)}</td><td class="num">${U.money(grand.bank)}</td>
       <td class="num">${U.money(grand.gov)}</td><td class="num">${U.money(grand.total)}</td><td></td></tr>`));
+    body.querySelectorAll('td.num').forEach(cell => {
+      if (cell.textContent.length >= 13) cell.classList.add('large-amount');
+    });
     return node;
   }
 
@@ -251,14 +254,17 @@
       U.toast('โหลดฟอนต์ TH Sarabun New ไม่สำเร็จ กรุณาลองใหม่', 'err');
       return;
     }
-    // Use a fixed capture width inside the A4 margins, independent of the viewport.
-    const printable = node.cloneNode(true);
-    Object.assign(printable.style, { boxSizing: 'border-box', width: '190mm', maxWidth: 'none', margin: '0', padding: '1mm' });
-    await html2pdf().set({ margin: [8, 9, 8, 9], filename: `รายงานเงินคงเหลือประจำวัน_${reportDate}.pdf`,
-      image: { type: 'jpeg', quality: 0.98 }, html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
-      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-      pagebreak: { mode: ['css'], avoid: ['tr', '.daily-balance-signatures'] }
-    }).from(printable).save().catch(() => U.toast('สร้าง PDF ไม่สำเร็จ กรุณาลองใหม่', 'err'));
+    try {
+      const link = document.createElement("a");
+      link.download = "รายงานเงินคงเหลือประจำวัน_" + reportDate + ".pdf";
+      const bytes = await RegisterZip.balancePdf(node);
+      link.href = URL.createObjectURL(new Blob([bytes], {type:"application/pdf"}));
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+    } catch (err) {
+      console.error(err);
+      U.toast("สร้าง PDF ไม่สำเร็จ กรุณาลองใหม่", "err");
+    }
   }
 
   function balanceSheet(date) {
