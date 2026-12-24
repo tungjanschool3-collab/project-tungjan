@@ -498,6 +498,11 @@ table.reg tr.sum td{font-weight:700;background:#fafafa}
   .daily-print-sheet .daily-print-table td.num{white-space:nowrap;padding-inline:1px}
   .daily-print-sheet .sign-row{display:grid;grid-template-columns:repeat(3,1fr);margin-top:28px;font-size:15px}
   .daily-print-sheet .sign-row .s{white-space:normal;overflow-wrap:anywhere}
+  :is(.daily-print-sheet,.receipt-sheet) .sign-row{
+    font:16px/1.35 'TH Sarabun New',Tahoma,sans-serif;
+    grid-template-columns:1.12fr .94fr .94fr;
+    column-gap:2mm;
+  }
   body:has(.daily-balance-card,.assessment-2544){page:dailyPortrait}
   .daily-balance-page{width:100%;max-width:190mm;padding:0 1mm!important}
   .daily-balance-page .daily-balance-table :is(td,th){font-size:15px!important;color:#111}
@@ -620,6 +625,7 @@ table.reg tr.sum td{font-weight:700;background:#fafafa}
   .account-book .offbudget-reg th,.account-book .offbudget-reg td{font-size:15px!important;color:#111;padding:2px 3px;vertical-align:middle}
   .account-book .offbudget-reg td.num,.account-book .offbudget-reg .offbudget-date,.account-book .offbudget-reg th.offbudget-doc-type{font-size:14px!important;padding-inline:1px}
   .account-book .offbudget-reg tr.sum td{padding-block:4px}
+  .account-book .offbudget-reg td.ledger-note{font-size:14px!important}
   .account-book .offbudget-reg tr:first-child.sum{break-after:avoid}
   .account-book .offbudget-reg{width:99.8%;margin:auto}
   .offbudget-sheet thead{display:table-header-group}

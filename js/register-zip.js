@@ -44,6 +44,7 @@
       Object.assign(sheet.style,{width:'100%',boxSizing:'border-box',padding:'0 14px',margin:'0'});
       const table = sheet.querySelector('table');
       const offbudget = sheet.classList.contains('offbudget-sheet');
+      const orders = sheet.classList.contains('order-sheet');
       if (!offbudget) {
         if (!report) sheet.classList.add(landscape ? 'order-card' : 'voucher-card');
         sheet.style.minWidth = '0';
@@ -52,7 +53,7 @@
       table.style.tableLayout='fixed';
       for (const cell of sheet.querySelectorAll('th,td')) {
         cell.style.overflowWrap='anywhere';
-        if (paymentVoucher) Object.assign(cell.style,{lineHeight:'1.2',paddingBlock:'2px'});
+        if (paymentVoucher || orders) Object.assign(cell.style,{lineHeight:'1.2',paddingBlock:'2px'});
         if (!report && cell.classList.contains('num')) {
           Object.assign(cell.style,{whiteSpace:'nowrap',paddingInline:'1px',fontSize:offbudget?'15px':landscape?'16px':'14px'});
         }
@@ -117,23 +118,30 @@
         }
         body.replaceChildren();
       }
-      for (const row of rows) {
+      for (const [index,row] of rows.entries()) {
         body.appendChild(row);
         if (sheet.offsetHeight>maxHeight && body.rows.length>1) {
           row.remove();
+          // Reserve a few entries for the final order page if only one or two remain.
+          const carry = [];
+          if (orders && rows.length-index < 3 && body.rows.length >= 6) {
+            carry.push(...Array.from(body.rows).slice(-(3-(rows.length-index))));
+            carry.forEach(r=>r.remove());
+          }
           await draw();
-          body.replaceChildren(row);
+          body.replaceChildren(...carry,row);
         }
       }
       body.append(...totals);
       sheet.append(...signatures);
       if (sheet.offsetHeight>maxHeight && body.rows.length>totals.length+1) {
-        const last = body.rows[body.rows.length-totals.length-1];
-        last.remove();
+        const count = body.rows.length-totals.length;
+        const last = Array.from(body.rows).slice(orders && count>=6 ? count-3 : count-1,count);
+        last.forEach(row=>row.remove());
         totals.forEach(t=>t.remove());
         signatures.forEach(el=>el.remove());
         await draw();
-        body.replaceChildren(last,...totals);
+        body.replaceChildren(...last,...totals);
         sheet.append(...signatures);
       }
       await draw();

@@ -140,7 +140,8 @@
   const itemText = t => U.itemText(t);
 
   function plainNotes(t) {
-    return String(t.notes || '').split('\n').filter(x => !x.startsWith('[กิจกรรม] ')).join('\n');
+    return String(t.notes || '').split(/\r?\n/)
+      .filter(x => !x.startsWith('[กิจกรรม] ') && !x.startsWith('[เลขใบเสร็จ] ')).join('\n');
   }
 
   // เลขปี พ.ศ. 2 หลักตามเดือนที่แสดง เช่น 2025-10 -> 68
@@ -194,7 +195,7 @@
     return card;
   }
 
-  const widths = [7.5,5,4,19.5,9.5,9.5,9.5,9.5,9.5,9.5,7];
+  const widths = [7.5,5,4,17.5,9.5,9.5,9.5,9.5,9.5,9.5,9];
   const layout = {landscape:true,repeatRows:5,fitHeight:1,schoolLogo:true,centerPrint:true};
 
   function buildSheet(acc, m, s) {
@@ -242,7 +243,7 @@
         <td class="num">${U.money0(bal.cash)}</td>
         <td class="num">${U.money(bal.bank)}</td>
         <td class="num">${U.money0(bal.gov)}</td>
-        <td>${U.esc(plainNotes(t))}</td></tr>`));
+        <td class="ledger-note" style="white-space:pre-line">${U.esc(plainNotes(t))}</td></tr>`));
     });
     if (!data.rows.length) tb.appendChild(U.el('<tr><td colspan="11" class="c" style="padding:16px;color:#999">— ไม่มีรายการในเดือนนี้ —</td></tr>'));
     // รวมเดือนนี้
