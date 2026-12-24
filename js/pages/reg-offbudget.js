@@ -102,7 +102,20 @@
       .account-book .sign-row {break-before:avoid}
       .account-book table.reg,.account-book tbody,.account-book tbody tr:nth-last-child(-n+3){break-after:avoid}
     }</style>`));
-    selected.forEach(m => book.appendChild(buildSheet(acc,m,s)));
+    selected.forEach(m => {
+      const card = buildSheet(acc,m,s);
+      // Keep the last entry, totals and signatures in one printable row group.
+      // ZIP generation paginates its own copy of the ungrouped table.
+      const table = card.querySelector('table');
+      const end = table.createTBody();
+      end.className = 'ledger-end';
+      end.append(...Array.from(table.tBodies[0].rows).slice(-3));
+      const cell = end.insertRow().insertCell();
+      cell.colSpan = 11;
+      cell.className = 'ledger-signatures';
+      cell.append(card.querySelector('.sign-row'));
+      book.appendChild(card);
+    });
     c.appendChild(book);
     if (!all) {
       const summary = buildActivitySummary(acc,filterMonth);

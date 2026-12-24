@@ -616,6 +616,8 @@ table.reg tr.sum td{font-weight:700;background:#fafafa}
 .offbudget-sheet table.reg td.offbudget-date{font-size:15px}
 .offbudget-sheet .sign-row{display:grid;grid-template-columns:repeat(3,1fr);font-size:17px;margin-top:24px;line-height:1.2}
 .offbudget-sheet .sign-row .s{white-space:normal;overflow-wrap:anywhere}
+.offbudget-sheet table.reg td.ledger-signatures{border:0;padding:0}
+.offbudget-sheet .ledger-signatures .sign-row{margin-top:24px}
 @media screen{.account-book>.card{overflow-x:auto}.account-book .offbudget-sheet{min-width:960px}}
 @media print{
   @page offbudgetLandscape{size:A4 landscape;margin:8mm}
@@ -626,6 +628,9 @@ table.reg tr.sum td{font-weight:700;background:#fafafa}
   .account-book .offbudget-reg td.num,.account-book .offbudget-reg .offbudget-date,.account-book .offbudget-reg th.offbudget-doc-type{font-size:14px!important;padding-inline:1px}
   .account-book .offbudget-reg tr.sum td{padding-block:4px}
   .account-book .offbudget-reg td.ledger-note{font-size:14px!important}
+  .account-book .ledger-end{break-inside:avoid}
+  .account-book .offbudget-reg tbody td{padding-block:1px}
+  .account-book .ledger-signatures .s{font-size:16px!important}
   .account-book .offbudget-reg tr:first-child.sum{break-after:avoid}
   .account-book .offbudget-reg{width:99.8%;margin:auto}
   .offbudget-sheet thead{display:table-header-group}
